@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useAnimatedNumber } from '@/hooks/useAnimatedNumber';
+import { useScrollReveal } from '@/hooks/useScrollReveal';
+import { sessionStatusLabels } from '@/lib/labels';
 import {
   BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate,
 } from 'react-router-dom';
 import {
   AlertCircle, BarChart3, Bell, BookOpen, CalendarDays, CheckCircle2, ChevronLeft,
-  Clock3, FileText, LayoutDashboard, LogOut, Menu, MoreHorizontal, Plus, Search,
+  Clock3, FileText, LayoutDashboard, LogOut, Menu, Plus, Search,
   ShieldCheck, Sparkles, UserPlus, Users, X, Settings, Upload, KeyRound, Eye, TrendingUp,
-  UserCog, FileSpreadsheet, FileText as FileTextIcon, AlertTriangle, Check, Pencil, Globe, Archive,
+  UserCog, FileSpreadsheet, AlertTriangle, Check, Pencil, Globe, Archive,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/hooks/useAuth';
@@ -27,7 +30,7 @@ import { LandingPage } from '@/components/landing/LandingPage';
 type View = 'overview' | 'students' | 'archived' | 'sessions' | 'teachers' | 'reports' | 'recite' | 'users' | 'settings';
 type Notice = { type: 'success' | 'error'; text: string } | null;
 
-const statusLabels: Record<SessionStatus, string> = { scheduled: 'مجدولة', open: 'مفتوحة', closed: 'مغلقة' };
+const statusLabels = sessionStatusLabels;
 const roleLabels: Record<Role, string> = { admin: 'مدير النظام', teacher: 'معلم', supervisor: 'مشرف' };
 
 const adminNav: { key: View; label: string; icon: typeof LayoutDashboard }[] = [
@@ -430,48 +433,12 @@ function PerformanceChart({ points }: { points: { label: string; value: number }
 }
 
 function Stat({ label, value, icon, tone }: { label: string; value: number; icon: React.ReactNode; tone: string }) {
-  return <article className="stat-card">
+  const animated = useAnimatedNumber(value);
+  return <article className="stat-card" data-reveal="60">
     <div className="stat-top"><span>{label}</span><div className={`stat-icon ${tone}`}>{icon}</div></div>
-    <strong>{value.toLocaleString('ar-SA')}</strong>
+    <strong className="stat-number-animated">{animated}</strong>
     <div className="stat-trend stable"><span>بيانات محفوظة</span><small>مباشرة من النظام</small></div>
   </article>;
-}
-
-function QuickAction({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {
-  return <button className="quick-action" onClick={onClick}><span>{icon}</span><strong>{label}</strong><ChevronLeft size={16} /></button>;
-}
-
-function RecentSessions({ setNotice }: { setNotice: (n: Notice) => void }) {
-  const [sessions, setSessions] = useState<YawmSession[]>([]);
-  useEffect(() => { void supabase.from('yawm_sessions').select('id,name,session_date,start_time,end_time,status').is('archived_at', null).order('session_date', { ascending: true }).limit(5).then(({ data }) => setSessions((data ?? []) as YawmSession[])); }, []);
-  return <div className="sessions-panel panel-card">
-    <div className="panel-heading">
-      <div><h2>أيام السرد الأخيرة</h2><p>تحديث مباشر من قاعدة البيانات</p></div>
-      <button className="text-button" onClick={() => setNotice({ type: 'success', text: 'يمكنك إدارة التفاصيل من تبويب أيام السرد.' })}>إدارة الأيام <ChevronLeft size={16} /></button>
-    </div>
-    <div className="session-list">
-      {sessions.map((item) => <div className="session-row" key={item.id}>
-        <div className="session-date"><span>{new Date(item.session_date).toLocaleDateString('ar-SA', { weekday: 'short' })}</span><strong>{new Date(item.session_date).toLocaleDateString('ar-SA', { day: 'numeric', month: 'short' })}</strong></div>
-        <div className="session-info"><strong>{item.name}</strong><span>{item.start_time.slice(0, 5)} - {item.end_time.slice(0, 5)}</span></div>
-        <span className={`status ${item.status === 'open' ? 'next' : item.status === 'closed' ? 'done' : 'planned'}`}><i />{statusLabels[item.status]}</span>
-      </div>)}
-      {sessions.length === 0 && <div className="empty-state">لم يتم إنشاء أيام سرد بعد.</div>}
-    </div>
-  </div>;
-}
-
-function RecentAudit() {
-  const [items, setItems] = useState<{ id: string; action: string; entity_type: string; created_at: string }[]>([]);
-  useEffect(() => { void supabase.from('audit_history').select('id,action,entity_type,created_at').order('created_at', { ascending: false }).limit(5).then(({ data }) => setItems(data ?? [])); }, []);
-  return <div className="calendar-card panel-card">
-    <div className="panel-heading"><div><h2>آخر التغييرات</h2><p>سجل التدقيق الإداري</p></div><ShieldCheck size={20} color="#6d9293" /></div>
-    {items.map((item) => <div className="audit-row" key={item.id}>
-      <CheckCircle2 size={16} />
-      <div><strong>{item.action === 'create' ? 'إضافة' : item.action === 'update' ? 'تعديل' : item.action === 'role_change' ? 'تغيير دور' : item.action === 'update_profile' ? 'تعديل حساب' : 'تغيير حالة'}</strong><span>{item.entity_type === 'student' ? 'طالب' : item.entity_type === 'user' ? 'مستخدم' : 'يوم سرد'}</span></div>
-      <time>{new Date(item.created_at).toLocaleDateString('ar-SA')}</time>
-    </div>)}
-    {items.length === 0 && <div className="empty-state">سيظهر سجل العمليات هنا.</div>}
-  </div>;
 }
 
 /* ── Students Manager with Import ────────────────────────────── */

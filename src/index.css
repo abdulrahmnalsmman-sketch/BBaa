@@ -522,3 +522,21 @@ h1 { letter-spacing: 0; }
     transition-duration: .01ms !important;
   }
 }
+
+/* ═══ Motion layer: scroll reveal, stat counters, topbar elevation ═══ */
+
+[data-reveal] {
+  opacity: 0;
+  transform: translateY(22px);
+  transition: opacity .6s cubic-bezier(.22, .9, .3, 1), transform .6s cubic-bezier(.22, .9, .3, 1);
+  will-change: opacity, transform;
+}
+[data-reveal].reveal-in { opacity: 1; transform: none; }
+
+.stat-number-animated { font-variant-numeric: tabular-nums; }
+
+/* Topbar: elevation + shadow once page scrolls */
+.main-content > .topbar { transition: box-shadow .35s ease, background .35s ease; }
+.main-content.is-scrolled > .topbar {
+  box-shadow: 0 10px 30px -14px rgba(2, 60, 70, .28);
+}
