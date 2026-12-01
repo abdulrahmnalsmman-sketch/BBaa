@@ -414,3 +414,111 @@ h1 em { font-style: normal; color: #024f63; }
 .next-surah-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 1px solid #e5eeeb; border-radius: 12px; padding: 12px 14px; background: #fbfdfc; }.next-surah-card span { color: #8c9b9c; font-size: 10px; }.next-surah-card strong { color: #0b7c80; font-size: 14px; }.needs-rework-card { background: #fff7ec; border: 1px solid #f3dfc2; border-radius: 12px; padding: 13px; }.needs-rework-card h3 { color: #9c6c2b; font-size: 12px; margin: 0 0 8px; }.needs-rework-card div { display: flex; justify-content: space-between; gap: 8px; border-top: 1px solid #f2e6d4; padding: 8px 0 0; margin-top: 8px; font-size: 10px; }.needs-rework-card strong { color: #755a35; }.needs-rework-card span { color: #a17e4c; }
 @media (max-width: 800px) { .admin-performance-grid { grid-template-columns: 1fr; }.admin-stats-grid { grid-template-columns: repeat(2, 1fr); }.teacher-mobile-header { align-items: stretch; }.teacher-mobile-header .secondary-button { margin-top: 8px; }.teacher-recitation-shell { padding: 13px; } }
 @media (max-width: 520px) { .admin-stats-grid { gap: 8px; }.admin-table-head, .admin-table-row { gap: 9px; padding-left: 12px; padding-right: 12px; }.completion-ring { width: 145px; height: 145px; }.teacher-mobile-header { display: block; }.teacher-mobile-header .secondary-button { width: 100%; justify-content: center; margin-top: 14px; }.teacher-current-student { align-items: flex-start; }.teacher-student-count { margin-right: auto; }.counter-body button { width: 44px; height: 44px; } }
+
+/* ══════════════════════════════════════════════════════════════
+   Design refinement layer — visual polish only (no layout changes)
+   ══════════════════════════════════════════════════════════════ */
+
+/* Base typography & text selection */
+body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
+h1 { letter-spacing: 0; }
+::selection { background: rgba(2, 79, 99, .16); color: #06303c; }
+
+/* Custom scrollbars */
+* { scrollbar-width: thin; scrollbar-color: #c3d6d2 transparent; }
+*::-webkit-scrollbar { width: 9px; height: 9px; }
+*::-webkit-scrollbar-thumb { background: #c3d6d2; border-radius: 8px; border: 2px solid transparent; background-clip: content-box; }
+*::-webkit-scrollbar-thumb:hover { background: #9cc1ba; background-clip: content-box; }
+*::-webkit-scrollbar-track { background: transparent; }
+
+/* Keyboard focus rings */
+:is(.nav-item, .primary-button, .secondary-button, .quick-action, .halqa-step, .session-tab, .student-nav-pill, .status-btn, .attendance-btn, .text-button, .small-action):focus-visible {
+  outline: 3px solid rgba(2, 79, 99, .28);
+  outline-offset: 2px;
+}
+
+/* Page entrance */
+@keyframes page-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.page-content { animation: page-in .38s cubic-bezier(.22, .9, .3, 1) both; }
+@keyframes modal-in { from { opacity: 0; transform: scale(.94) translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes toast-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.modal-card { animation: modal-in .28s cubic-bezier(.22, .9, .3, 1) both; }
+.toast { animation: toast-in .3s cubic-bezier(.22, .9, .3, 1) both; }
+
+/* Topbar glass effect */
+.topbar { backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+
+/* Elevated cards & gentle hover lift */
+.stat-card, .panel-card, .user-management-card, .live-day-card, .role-card, .curriculum-block {
+  transition: box-shadow .25s ease, border-color .25s ease, transform .25s ease;
+}
+.stat-card:hover, .live-day-card:hover {
+  box-shadow: 0 14px 34px -12px rgba(2, 60, 70, .14);
+  border-color: #d8e5e2;
+}
+
+/* Buttons: gradient, depth, press feedback */
+.primary-button {
+  background: linear-gradient(135deg, #03647a 0%, #024f63 65%);
+  box-shadow: 0 6px 16px rgba(2, 79, 99, .22), inset 0 1px 0 rgba(255, 255, 255, .14);
+}
+.primary-button:hover { background: linear-gradient(135deg, #037289 0%, #03566d 65%); transform: translateY(-1px); }
+.primary-button:active { transform: translateY(0) scale(.98); }
+.secondary-button, .user-card-actions button, .counter-body button, .student-nav-buttons button { transition: all .2s ease; }
+.secondary-button:hover { border-color: #9cc1ba; box-shadow: 0 3px 10px rgba(2, 79, 99, .07); transform: translateY(-1px); }
+.secondary-button:active, .user-card-actions button:active { transform: translateY(0) scale(.98); }
+
+/* Sidebar: active nav indicator */
+.nav-item { position: relative; }
+.nav-item.active::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  top: 9px;
+  bottom: 9px;
+  width: 3px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #0b7c80, #024f63);
+}
+
+/* Quote card depth */
+.quote-card { background: linear-gradient(135deg, #03647a 0%, #024f63 55%, #013845 100%); }
+
+/* Auth card presence */
+.auth-card {
+  box-shadow: 0 24px 70px -18px rgba(2, 60, 70, .18), 0 2px 8px rgba(2, 60, 70, .05);
+  animation: page-in .45s cubic-bezier(.22, .9, .3, 1) both;
+}
+
+/* Tables & list rows: soft hover */
+.table-row, .admin-table-row, .reports-table-row, .session-row, .teacher-session, .audit-row { transition: background .18s ease; }
+
+/* Progress bars animate to value */
+.progress-track span { transition: width .55s cubic-bezier(.22, .9, .3, 1); }
+
+/* Tabular numerals for stats */
+.stat-card > strong, .reports-stat-value, .live-stat strong, .completion-ring strong { font-variant-numeric: tabular-nums; }
+
+/* Eyebrow dot breathes */
+.eyebrow-dot { animation: pulse 2.4s ease-in-out infinite; }
+
+/* Student pills & halqa steps */
+.student-nav-pill.active { box-shadow: 0 4px 12px rgba(2, 79, 99, .25); }
+.halqa-step:not(:disabled):hover { border-color: #9fc9c1; color: #07525f; }
+.halqa-step, .session-tab, .mode-toggle button { transition: all .2s ease; }
+
+/* Status buttons */
+.status-btn:not(:disabled):hover { transform: translateY(-1px); filter: brightness(1.04); }
+.status-btn:active { transform: scale(.97); }
+
+/* Reports dark cards */
+.reports-stat-card, .reports-tabs button, .reports-export-btn { transition: all .2s ease; }
+
+/* Respect reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
