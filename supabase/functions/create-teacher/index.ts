@@ -91,19 +91,20 @@ Deno.serve(async (req: Request) => {
       email,
       password,
       email_confirm: true,
+      options: { data: { display_name: displayName, role } },
     });
     if (createError || !created.user) {
       const msg = createError?.message?.includes('already') ? 'الحساب موجود بالفعل' : 'تعذر إنشاء الحساب';
       return new Response(JSON.stringify({ error: msg }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
-    const { error: profileError } = await adminClient.from('profiles').insert({
+    const { error: profileError } = await adminClient.from('profiles').upsert({
       id: created.user.id,
       email,
       display_name: displayName,
       role,
       username: username || null,
-    });
+    }, { onConflict: 'id' });
     if (profileError) {
       await adminClient.auth.admin.deleteUser(created.user.id);
       return new Response(JSON.stringify({ error: 'تعذر إكمال إنشاء الحساب' }), { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
