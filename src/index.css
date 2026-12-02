@@ -540,3 +540,37 @@ h1 { letter-spacing: 0; }
 .main-content.is-scrolled > .topbar {
   box-shadow: 0 10px 30px -14px rgba(2, 60, 70, .28);
 }
+
+/* ═══ Split login page ═══ */
+.auth-split { display: flex; min-height: 100vh; padding: 0; align-items: stretch; }
+.auth-showcase {
+  position: relative; overflow: hidden; flex: 1 1 52%;
+  display: flex; flex-direction: column; justify-content: space-between;
+  padding: 44px 48px; color: #eef6f4;
+  background: linear-gradient(150deg, #03647a 0%, #024f63 55%, #013845 100%);
+}
+.auth-showcase-glow {
+  position: absolute; width: 420px; height: 420px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(223,186,131,.22) 0%, transparent 70%);
+  top: -120px; left: -120px; animation: pulse 6s ease-in-out infinite;
+}
+.auth-showcase-brand { display: flex; align-items: center; gap: 14px; position: relative; }
+.auth-showcase-brand img { width: 52px; height: 52px; border-radius: 14px; object-fit: cover; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+.auth-showcase-brand strong { font-size: 17px; }
+.auth-showcase-body { position: relative; max-width: 420px; }
+.auth-showcase-body .eyebrow { color: #dfba83; margin-bottom: 14px; }
+.auth-showcase-body h2 { font-size: 34px; line-height: 1.35; margin: 0 0 14px; font-weight: 800; }
+.auth-showcase-body p { color: rgba(238,246,244,.82); line-height: 1.9; margin: 0 0 26px; }
+.auth-showcase-points { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
+.auth-showcase-points li { display: flex; align-items: center; gap: 10px; font-size: 14.5px; color: rgba(238,246,244,.92); }
+.auth-showcase-points svg { color: #dfba83; flex-shrink: 0; }
+.auth-showcase-footer { position: relative; font-size: 12.5px; color: rgba(238,246,244,.6); }
+.auth-main {
+  flex: 1 1 48%; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; padding: 40px 24px; gap: 22px;
+}
+.auth-main .auth-brand { align-self: flex-start; }
+@media (max-width: 860px) {
+  .auth-split { flex-direction: column; }
+  .auth-showcase { display: none; }
+}

@@ -9,7 +9,7 @@ import {
   AlertCircle, BarChart3, Bell, BookOpen, CalendarDays, CheckCircle2, ChevronLeft,
   Clock3, FileText, LayoutDashboard, LogOut, Menu, Plus, Search,
   ShieldCheck, Sparkles, UserPlus, Users, X, Settings, Upload, KeyRound, Eye, TrendingUp,
-  UserCog, FileSpreadsheet, AlertTriangle, Check, Pencil, Globe, Archive,
+  UserCog, FileSpreadsheet, FileText as FileTextIcon, AlertTriangle, Check, Pencil, Globe, Archive,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/hooks/useAuth';
@@ -141,28 +141,48 @@ function UnifiedLogin() {
   };
 
   return (
-    <div className="auth-page" dir="rtl">
-      <AuthBrand />
-      <div className="auth-card">
-        <div className="auth-icon"><BookOpen size={23} /></div>
-        <p className="auth-kicker">تسجيل الدخول</p>
-        <h1>{settings?.platform_name}</h1>
-        <p className="auth-subtitle">سجّل الدخول للوصول إلى مساحة العمل. يحدد النظام دورك تلقائيًا.</p>
-        {notice && <NoticeBox notice={notice} />}
-        <form onSubmit={submit}>
-          <label>اسم المستخدم أو البريد الإلكتروني
-            <input value={identifier} onChange={(e) => setIdentifier(e.target.value)} placeholder="اسم المستخدم أو name@example.com" required autoComplete="username" />
-          </label>
-          <label>كلمة المرور
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" required autoComplete="current-password" />
-          </label>
-          <button className="primary-button auth-submit" disabled={formLoading}>
-            {formLoading ? <><span className="button-spinner" /> جارٍ التحقق...</> : <>تسجيل الدخول <ChevronLeft size={17} /></>}
-          </button>
-        </form>
-        <div className="auth-note"><ShieldCheck size={15} /> الدخول موحد لجميع المستخدمين</div>
-      </div>
-      <p className="auth-footer">حلقات الشيخين سعد وعبدالعزيز الموسى · فرع الرياض</p>
+    <div className="auth-page auth-split" dir="rtl">
+      <aside className="auth-showcase">
+        <div className="auth-showcase-glow" />
+        <div className="auth-showcase-brand">
+          <img src={settings?.logo_url || '/images/yawm_alsard_2.png'} alt={settings?.platform_name ?? ''} />
+          <strong>{settings?.platform_name}</strong>
+        </div>
+        <div className="auth-showcase-body">
+          <div className="eyebrow"><span className="eyebrow-dot" /> منصة إدارة حلقات التحفيظ</div>
+          <h2>حضور، تسميع،<br />وتقارير في مكان واحد</h2>
+          <p>نظام متكامل يربط المدير والمعلمين والمشرفين لمتابعة تقدم الطلاب لحظة بلحظة.</p>
+          <ul className="auth-showcase-points">
+            <li><CheckCircle2 size={17} /> تحضير الحضور واختيار الطلاب بضغطة واحدة</li>
+            <li><CheckCircle2 size={17} /> تسجيل التسميع والأخطاء والترددات أثناء الجلسة</li>
+            <li><CheckCircle2 size={17} /> تقارير فورية للإدارة وأولياء الأمور</li>
+          </ul>
+        </div>
+        <p className="auth-showcase-footer">حلقات الشيخين سعد وعبدالعزيز الموسى · فرع الرياض</p>
+      </aside>
+      <main className="auth-main">
+        <AuthBrand />
+        <div className="auth-card">
+          <div className="auth-icon"><BookOpen size={23} /></div>
+          <p className="auth-kicker">تسجيل الدخول</p>
+          <h1>{settings?.platform_name}</h1>
+          <p className="auth-subtitle">سجّل الدخول للوصول إلى مساحة العمل. يحدد النظام دورك تلقائيًا.</p>
+          {notice && <NoticeBox notice={notice} />}
+          <form onSubmit={submit}>
+            <label>اسم المستخدم أو البريد الإلكتروني
+              <input value={identifier} onChange={(e) => setIdentifier(e.target.value)} placeholder="اسم المستخدم أو name@example.com" required autoComplete="username" />
+            </label>
+            <label>كلمة المرور
+              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" required autoComplete="current-password" />
+            </label>
+            <button className="primary-button auth-submit" disabled={formLoading}>
+              {formLoading ? <><span className="button-spinner" /> جارٍ التحقق...</> : <>تسجيل الدخول <ChevronLeft size={17} /></>}
+            </button>
+          </form>
+          <div className="auth-note"><ShieldCheck size={15} /> الدخول موحد لجميع المستخدمين</div>
+        </div>
+        <p className="auth-footer">حلقات الشيخين سعد وعبدالعزيز الموسى · فرع الرياض</p>
+      </main>
     </div>
   );
 }
@@ -252,6 +272,14 @@ function AppFrame({ children, role, user, view, setView, mobileNav, setMobileNav
   children: React.ReactNode; role: Role; user: Profile; view: View; setView: (v: View) => void; mobileNav: boolean; setMobileNav: (o: boolean) => void; notice: Notice; setNotice: (n: Notice) => void; onLogout: () => void; nav?: { key: View; label: string; icon: typeof LayoutDashboard }[];
 }) {
   const { settings } = useSiteSettings();
+  const [isScrolled, setIsScrolled] = useState(false);
+  useEffect(() => {
+    const main = document.querySelector('.main-content');
+    if (!main) return;
+    const onScroll = () => setIsScrolled(main.scrollTop > 8);
+    main.addEventListener('scroll', onScroll, { passive: true });
+    return () => main.removeEventListener('scroll', onScroll);
+  }, []);
   const cssVars = settings ? {
     '--brand-primary': settings.primary_color,
     '--brand-accent': settings.accent_color,
@@ -288,7 +316,7 @@ function AppFrame({ children, role, user, view, setView, mobileNav, setMobileNav
         </div>
       </div>
     </aside>
-    <main className="main-content">
+    <main className={`main-content ${isScrolled ? 'is-scrolled' : ''}`}>
       <header className="topbar">
         <button className="menu-trigger" onClick={() => setMobileNav(true)} aria-label="فتح القائمة"><Menu size={22} /></button>
         <div className="topbar-logos">
@@ -344,15 +372,16 @@ function AdminOverview({ user, setNotice, setView }: { user: Profile; setNotice:
 
   const loadOverview = useCallback(async () => {
     setLoading(true);
-    const [studentsRes, teachersRes, halqatRes, sessionsRes, entriesRes, assignmentsRes] = await Promise.all([
+    const [studentsRes, teachersRes, halqatRes, sessionsRes, sessionsCountRes, entriesRes, assignmentsRes] = await Promise.all([
       supabase.from('students').select('*', { count: 'exact', head: true }).eq('is_active', true),
       supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'teacher').eq('is_active', true),
       supabase.from('halqat').select('*', { count: 'exact', head: true }).eq('is_active', true),
       supabase.from('yawm_sessions').select('id,name,session_date,start_time,end_time,status,target_juz,num_halqat').is('archived_at', null).order('session_date', { ascending: false }).limit(12),
+      supabase.from('yawm_sessions').select('*', { count: 'exact', head: true }).is('archived_at', null),
       supabase.from('recitation_entries').select('id,session_id,student_id,status,mistakes,hesitations,created_at,students!student_id(name),quran_surahs!surah_id(name)').order('created_at', { ascending: false }).limit(250),
       supabase.from('session_student_assignments').select('session_id,student_id'),
     ]);
-    if (studentsRes.error || teachersRes.error || halqatRes.error || sessionsRes.error || entriesRes.error || assignmentsRes.error) {
+    if (studentsRes.error || teachersRes.error || halqatRes.error || sessionsRes.error || sessionsCountRes.error || entriesRes.error || assignmentsRes.error) {
       setNotice({ type: 'error', text: 'تعذر تحميل مؤشرات لوحة المدير.' });
       setLoading(false);
       return;
@@ -369,7 +398,7 @@ function AdminOverview({ user, setNotice, setView }: { user: Profile; setNotice:
       const doneStudents = new Set(nextEntries.filter((entry) => entry.session_id === session.id && entry.status === 'done').map((entry) => entry.student_id));
       return { ...session, assignmentCount: assigned.size, doneStudentCount: doneStudents.size, completionPct: assigned.size ? Math.min(100, (doneStudents.size / assigned.size) * 100) : 0 };
     });
-    setStats({ students: studentsRes.count ?? 0, teachers: teachersRes.count ?? 0, halqat: halqatRes.count ?? 0, sessions: sessionsRes.data?.length ?? 0 });
+    setStats({ students: studentsRes.count ?? 0, teachers: teachersRes.count ?? 0, halqat: halqatRes.count ?? 0, sessions: sessionsCountRes.count ?? 0 });
     setEntries(nextEntries);
     setSessions(sessionRows);
     setLoading(false);
@@ -380,6 +409,8 @@ function AdminOverview({ user, setNotice, setView }: { user: Profile; setNotice:
     const channel = supabase.channel('admin-overview-realtime').on('postgres_changes', { event: '*', schema: 'public', table: 'recitation_entries' }, () => void loadOverview()).subscribe();
     return () => { supabase.removeChannel(channel); };
   }, [loadOverview]);
+
+  useScrollReveal([entries.length, sessions.length, stats.students]);
 
   const completedStudentIds = new Set(entries.filter((entry) => entry.status === 'done').map((entry) => entry.student_id));
   const completedStudents = completedStudentIds.size;
@@ -399,7 +430,7 @@ function AdminOverview({ user, setNotice, setView }: { user: Profile; setNotice:
       <Stat label="الحلقات" value={stats.halqat} icon={<Users size={19} />} tone="sky" />
       <Stat label="أيام السرد" value={stats.sessions} icon={<CalendarDays size={19} />} tone="sand" />
     </section>
-    <section className="admin-performance-grid">
+    <section className="admin-performance-grid" data-reveal="120">
       <div className="panel-card admin-chart-card"><div className="panel-heading"><div><h2>تطور نسبة الإنجاز</h2><p>محسوبة من حالات التسميع المؤكدة</p></div><TrendingUp size={21} color="#0b7c80" /></div>
         {performance.length > 0 ? <PerformanceChart points={performance} /> : <div className="empty-state">ستظهر حركة الإنجاز بعد حفظ التسميع.</div>}
       </div>
@@ -408,13 +439,13 @@ function AdminOverview({ user, setNotice, setView }: { user: Profile; setNotice:
         <div className="completion-legend"><div><i className="legend-done" /><strong>{completedStudents}</strong><span>أتموا التسميع</span></div><div><i className="legend-pending" /><strong>{incompleteStudents}</strong><span>لم يتموا بعد</span></div></div>
       </div>
     </section>
-    <section className="panel-card admin-student-performance"><div className="panel-heading"><div><h2>أداء الطلاب التفصيلي</h2><p>آخر عمليات التسميع المؤكدة والمسجلة</p></div><button className="text-button" onClick={() => setView('reports')}>عرض السجل الكامل <ChevronLeft size={16} /></button></div>
+    <section className="panel-card admin-student-performance" data-reveal="180"><div className="panel-heading"><div><h2>أداء الطلاب التفصيلي</h2><p>آخر عمليات التسميع المؤكدة والمسجلة</p></div><button className="text-button" onClick={() => setView('reports')}>عرض السجل الكامل <ChevronLeft size={16} /></button></div>
       <div className="admin-data-table"><div className="admin-table-head"><span>الطالب</span><span>السورة</span><span>الترددات</span><span>الأخطاء</span><span>الحالة</span><span>الوقت</span></div>
         {entries.slice(0, 8).map((entry) => <div className="admin-table-row" key={entry.id}><strong>{entry.students?.name ?? '—'}</strong><span>{entry.quran_surahs?.name ?? '—'}</span><span>{entry.hesitations}</span><span>{entry.mistakes}</span><span className={`table-status ${entry.status}`}>{entry.status === 'done' ? 'تم التسميع' : entry.status === 'repeat' ? 'يحتاج إعادة' : 'غير جاهز'}</span><time>{new Date(entry.created_at).toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' })}</time></div>)}
         {entries.length === 0 && <div className="empty-state">{loading ? 'جارٍ تحميل البيانات...' : 'لا توجد سجلات تسميع بعد.'}</div>}
       </div>
     </section>
-    <section className="panel-card admin-sessions-table"><div className="panel-heading"><div><h2>أيام السرد</h2><p>عدد الطلاب ونسبة الإنجاز لكل يوم</p></div><button className="text-button" onClick={() => setView('sessions')}>إدارة الأيام <ChevronLeft size={16} /></button></div>
+    <section className="panel-card admin-sessions-table" data-reveal="240"><div className="panel-heading"><div><h2>أيام السرد</h2><p>عدد الطلاب ونسبة الإنجاز لكل يوم</p></div><button className="text-button" onClick={() => setView('sessions')}>إدارة الأيام <ChevronLeft size={16} /></button></div>
       <div className="admin-data-table"><div className="admin-table-head session-overview-head"><span>التاريخ</span><span>عدد الطلاب</span><span>نسبة الإنجاز</span><span>الحالة</span><span>الإجراءات</span></div>
         {sessions.slice(0, 6).map((session) => <div className="admin-table-row session-overview-row" key={session.id}><strong>{new Date(session.session_date).toLocaleDateString('ar-SA', { day: 'numeric', month: 'short', year: 'numeric' })}</strong><span>{session.assignmentCount}</span><div className="table-progress"><i style={{ width: `${session.completionPct}%` }} /><span>{session.completionPct.toFixed(0)}%</span></div><span className={`table-status ${session.status}`}>{statusLabels[session.status]}</span><button className="small-action" onClick={() => setView('sessions')}>عرض التفاصيل</button></div>)}
         {sessions.length === 0 && <div className="empty-state">لا توجد أيام سرد مسجلة.</div>}
