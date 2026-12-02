@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CalendarDays, CheckCircle2, ChevronLeft, Clock3, Users, UserPlus, Sparkles, Save } from 'lucide-react';
+import { CalendarDays, CheckCircle2, ChevronLeft, Clock3, Search, Users, UserPlus, Sparkles, Save } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { sessionStatusLabels as statusLabels } from '@/lib/labels';
 import { useScrollReveal } from '@/hooks/useScrollReveal';
@@ -15,6 +15,7 @@ export function TeacherDashboard({ user, setNotice }: { user: Profile; setNotice
   const [sessions, setSessions] = useState<YawmSession[]>([]);
   const [selected, setSelected] = useState<YawmSession | null>(null);
   const [showStudentPicker, setShowStudentPicker] = useState<YawmSession | null>(null);
+  const [showCreateHalqa, setShowCreateHalqa] = useState<YawmSession | null>(null);
 
   const load = useCallback(async () => {
     const { data, error } = await supabase
@@ -32,12 +33,19 @@ export function TeacherDashboard({ user, setNotice }: { user: Profile; setNotice
 
   useEffect(() => { void load(); }, [load]);
 
+  // the currently OPEN recitation day (teacher creates their halqa on it)
+  const openSession = sessions.find((s) => s.status === 'open') ?? null;
+
   if (selected) {
     return <TeacherHalqaWorkflow session={selected} teacherId={user.id} onBack={() => { setSelected(null); void load(); }} setNotice={setNotice} />;
   }
 
   if (showStudentPicker) {
     return <StudentPickerPanel session={showStudentPicker} teacherId={user.id} onBack={() => { setShowStudentPicker(null); void load(); }} onDone={() => { setShowStudentPicker(null); setSelected(showStudentPicker); }} setNotice={setNotice} />;
+  }
+
+  if (showCreateHalqa) {
+    return <CreateHalqaPanel session={showCreateHalqa} teacherId={user.id} onBack={() => setShowCreateHalqa(null)} onDone={() => { const s = showCreateHalqa; setShowCreateHalqa(null); void load(); if (s) setSelected(s); }} setNotice={setNotice} />;
   }
 
   return <>
@@ -47,9 +55,18 @@ export function TeacherDashboard({ user, setNotice }: { user: Profile; setNotice
         <h1>أهلًا بك، <em>{user.display_name}</em></h1>
         <p>اختر يوم السرد النشط ثم حدد طلابك وابدأ التسميع.</p>
       </div>
+      {openSession && (
+        <button className="primary-button" onClick={() => setShowCreateHalqa(openSession)}>
+          <UserPlus size={19} /> إنشاء الحلقة
+        </button>
+      )}
     </section>
 
-    <div className="teacher-note"><Sparkles size={19} /><div><strong>خطوات العمل</strong><span>اختر اليوم ← حدد طلابك ← سجّل الحضور والتسميع.</span></div></div>
+    {!openSession && (
+      <div className="teacher-note"><Sparkles size={19} /><div><strong>لا يوجد يوم سرد مفتوح حاليًا</strong><span>سيظهر زر «إنشاء الحلقة» هنا عند فتح يوم السرد من قبل مدير النظام.</span></div></div>
+    )}
+
+    {openSession && <div className="teacher-note"><Sparkles size={19} /><div><strong>خطوات العمل</strong><span>اضغط «إنشاء الحلقة» ← اختر طلابك ← ابدأ التسميع مباشرة.</span></div></div>}
 
     <section className="teacher-session-grid" data-reveal="100">
       <div className="panel-card">
@@ -220,5 +237,104 @@ function StudentPickerPanel({ session, teacherId, onBack, onDone, setNotice }: {
         </div>
       </div>
     )}
+  </>;
+}
+
+/* ── Create Halqa Panel: pick students from the whole platform, then start ── */
+function CreateHalqaPanel({ session, teacherId, onBack, onDone, setNotice }: {
+  session: YawmSession;
+  teacherId: string;
+  onBack: () => void;
+  onDone: () => void;
+  setNotice: (n: Notice) => void;
+}) {
+  const [students, setStudents] = useState<Student[]>([]);
+  const [myIds, setMyIds] = useState<Set<string>>(new Set());
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [query, setQuery] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    void (async () => {
+      const [{ data: studentsData }, { data: assignedData }] = await Promise.all([
+        supabase.from('students').select('*').eq('is_active', true).order('name'),
+        supabase.from('session_student_assignments').select('student_id').eq('session_id', session.id).eq('teacher_id', teacherId),
+      ]);
+      setStudents((studentsData ?? []) as Student[]);
+      setMyIds(new Set(((assignedData ?? []) as { student_id: string }[]).map((r) => r.student_id)));
+      setLoading(false);
+    })();
+  }, [session.id, teacherId]);
+
+  const toggle = (id: string) => {
+    setPicked((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const confirm = async () => {
+    // merge: keep students already mine, add newly picked
+    const merged = new Set<string>([...myIds, ...picked]);
+    setSaving(true);
+    const { error } = await supabase.rpc('teacher_create_halqa', {
+      p_session_id: session.id,
+      p_student_ids: Array.from(merged),
+    });
+    setSaving(false);
+    if (error) {
+      const msg = error.message?.includes('session_not_open')
+        ? 'يوم السرد غير مفتوح حاليًا.'
+        : 'تعذر إنشاء الحلقة. حاول مرة أخرى.';
+      setNotice({ type: 'error', text: msg });
+      return;
+    }
+    setNotice({ type: 'success', text: `تم إنشاء حلقتك بـ ${merged.size} طالب. ابدأ التسميع.` });
+    onDone();
+  };
+
+  const filtered = students.filter((s) => s.name.includes(query.trim()) || (s.internal_id ?? '').includes(query.trim()));
+  const totalCount = new Set([...myIds, ...picked]).size;
+
+  return <>
+    <section className="welcome-row page-heading">
+      <div>
+        <div className="eyebrow"><span className="eyebrow-dot" /> إنشاء الحلقة · {session.name}</div>
+        <h1>اختر طلابك</h1>
+        <p>كل طلاب المنصة متاحون لك — اختر طالبًا أو أكثر ثم اضغط «تم».</p>
+      </div>
+      <button className="secondary-button" onClick={onBack}><ChevronLeft size={17} /> رجوع</button>
+    </section>
+
+    <div className="panel-card" style={{ padding: '22px' }}>
+      <div className="manager-toolbar" style={{ marginBottom: '14px' }}>
+        <div className="search-box manager-search"><Search size={17} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ابحث بالاسم أو المعرف..." /></div>
+        <span>{totalCount} طالب محدد</span>
+      </div>
+      {loading && <div className="empty-state">جارٍ تحميل الطلاب...</div>}
+      {!loading && (
+        <div className="halqa-student-list">
+          {filtered.map((s) => {
+            const on = picked.has(s.id) || myIds.has(s.id);
+            return (
+              <button key={s.id} type="button" className={`halqa-student-option ${on ? 'selected' : ''}`} disabled={myIds.has(s.id)} onClick={() => toggle(s.id)}>
+                <span className="halqa-check">{on && <CheckCircle2 size={13} />}</span>
+                <span>{s.name}</span>
+                {myIds.has(s.id) && <small style={{ color: '#6d9293' }}>في حلقتك</small>}
+              </button>
+            );
+          })}
+          {filtered.length === 0 && <div className="empty-state">{students.length === 0 ? 'لا يوجد طلاب في المنصة بعد — يستطيع المدير إضافتهم.' : 'لا نتائج مطابقة للبحث.'}</div>}
+        </div>
+      )}
+      <div className="form-actions" style={{ marginTop: '16px' }}>
+        <button type="button" className="secondary-button" onClick={onBack}>إلغاء</button>
+        <button type="button" className="primary-button" disabled={saving || loading || totalCount === 0} onClick={() => void confirm()}>
+          {saving ? 'جارٍ الإنشاء...' : <>تم — بدء التسميع <CheckCircle2 size={15} /></>}
+        </button>
+      </div>
+    </div>
   </>;
 }

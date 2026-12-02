@@ -146,6 +146,26 @@ function UnifiedLogin() {
     setFormLoading(false);
   };
 
+  const submitSignup = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setNotice(null);
+    setSignupLoading(true);
+    const { error } = await supabase.auth.signUp({
+      email: signupEmail.trim(),
+      password: signupPassword,
+      options: { data: { display_name: signupName.trim(), role: 'teacher' } },
+    });
+    setSignupLoading(false);
+    if (error) {
+      setNotice({ type: 'error', text: error.message?.includes('already') ? 'هذا البريد مسجل بالفعل.' : 'تعذر إنشاء الحساب. تحقق من البيانات.' });
+      return;
+    }
+    setSignupDone(true);
+    setMode('login');
+    setIdentifier(signupEmail.trim());
+    setSignupName(''); setSignupEmail(''); setSignupPassword('');
+  };
+
   return (
     <div className="auth-page auth-split" dir="rtl">
       <aside className="auth-showcase">
