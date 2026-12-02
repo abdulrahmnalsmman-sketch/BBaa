@@ -605,7 +605,6 @@ function StudentForm({ student, onCancel, onSave, setNotice }: { student: Studen
     </div>
     <label>ملاحظات<textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="ملاحظات إضافية" className="form-textarea" /></label>
     {student && <label className="check-field"><input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} /> الطالب نشط</label>}
-    <button type="submit" className="primary-button" disabled={loading} style={{ display: 'none' }}>{loading ? 'جارٍ الحفظ...' : 'حفظ'}</button>
   </InlineForm>;
 }
 
@@ -1031,7 +1030,6 @@ function CreateUserForm({ onCancel, onDone, setNotice }: { onCancel: () => void;
     <label>اسم المستخدم (للدخول)<input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="مثال: ahmad" required /></label>
     <label>كلمة المرور<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={6} placeholder="٦ أحرف على الأقل" required /></label>
     <label>الدور<select value={role} onChange={(e) => setRole(e.target.value as 'teacher' | 'supervisor')}><option value="teacher">معلم</option><option value="supervisor">مشرف</option></select></label>
-    <button type="submit" className="primary-button" disabled={loading} style={{ display: 'none' }}>{loading ? 'جارٍ الإنشاء...' : 'إنشاء'}</button>
   </InlineForm>;
 }
 
@@ -1056,7 +1054,6 @@ function EditUserForm({ user, onCancel, onDone, setNotice }: { user: Profile; on
     <label>الاسم الظاهر<input value={displayName} onChange={(e) => setDisplayName(e.target.value)} required /></label>
     <label>اسم المستخدم<input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="اتركه فارغًا للحذف" /></label>
     <label className="check-field"><input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} /> الحساب نشط</label>
-    <button type="submit" className="primary-button" disabled={loading} style={{ display: 'none' }}>{loading ? 'جارٍ الحفظ...' : 'حفظ'}</button>
   </InlineForm>;
 }
 

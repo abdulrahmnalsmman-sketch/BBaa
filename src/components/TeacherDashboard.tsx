@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CalendarDays, CheckCircle2, ChevronLeft, Clock3, Users, UserPlus, Sparkles, Save } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import type { Profile, SessionStatus, Student, YawmSession } from '@/types';
+import { sessionStatusLabels as statusLabels } from '@/lib/labels';
+import { useScrollReveal } from '@/hooks/useScrollReveal';
 import { TeacherHalqaWorkflow } from '@/components/TeacherHalqaWorkflow';
+import type { Profile, Student, YawmSession } from '@/types';
 
 type Notice = { type: 'success' | 'error'; text: string } | null;
-
-const statusLabels: Record<SessionStatus, string> = { scheduled: 'مجدولة', open: 'مفتوحة', closed: 'مغلقة' };
 
 const sessionColumns = 'id,name,session_date,start_time,end_time,status,archived_at';
 
 export function TeacherDashboard({ user, setNotice }: { user: Profile; setNotice: (n: Notice) => void }) {
+  useScrollReveal([]);
   const [sessions, setSessions] = useState<YawmSession[]>([]);
   const [selected, setSelected] = useState<YawmSession | null>(null);
   const [showStudentPicker, setShowStudentPicker] = useState<YawmSession | null>(null);
@@ -50,7 +51,7 @@ export function TeacherDashboard({ user, setNotice }: { user: Profile; setNotice
 
     <div className="teacher-note"><Sparkles size={19} /><div><strong>خطوات العمل</strong><span>اختر اليوم ← حدد طلابك ← سجّل الحضور والتسميع.</span></div></div>
 
-    <section className="teacher-session-grid">
+    <section className="teacher-session-grid" data-reveal="100">
       <div className="panel-card">
         <div className="panel-heading"><div><h2>أيام السرد</h2><p>الأيام المسندة إليك</p></div></div>
         {sessions.map((session) => (
