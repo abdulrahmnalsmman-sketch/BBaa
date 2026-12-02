@@ -113,6 +113,12 @@ function UnifiedLogin() {
   const [password, setPassword] = useState('');
   const [formLoading, setFormLoading] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
+  const [mode, setMode] = useState<'login' | 'signup'>('login');
+  const [signupName, setSignupName] = useState('');
+  const [signupEmail, setSignupEmail] = useState('');
+  const [signupPassword, setSignupPassword] = useState('');
+  const [signupLoading, setSignupLoading] = useState(false);
+  const [signupDone, setSignupDone] = useState(false);
   const navigate = useNavigate();
 
   if (loading) return <LoadingScreen />;
@@ -164,22 +170,50 @@ function UnifiedLogin() {
         <AuthBrand />
         <div className="auth-card">
           <div className="auth-icon"><BookOpen size={23} /></div>
-          <p className="auth-kicker">تسجيل الدخول</p>
-          <h1>{settings?.platform_name}</h1>
-          <p className="auth-subtitle">سجّل الدخول للوصول إلى مساحة العمل. يحدد النظام دورك تلقائيًا.</p>
-          {notice && <NoticeBox notice={notice} />}
-          <form onSubmit={submit}>
-            <label>اسم المستخدم أو البريد الإلكتروني
-              <input value={identifier} onChange={(e) => setIdentifier(e.target.value)} placeholder="اسم المستخدم أو name@example.com" required autoComplete="username" />
-            </label>
-            <label>كلمة المرور
-              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" required autoComplete="current-password" />
-            </label>
-            <button className="primary-button auth-submit" disabled={formLoading}>
-              {formLoading ? <><span className="button-spinner" /> جارٍ التحقق...</> : <>تسجيل الدخول <ChevronLeft size={17} /></>}
+          {mode === 'login' ? <>
+            <p className="auth-kicker">تسجيل الدخول</p>
+            <h1>{settings?.platform_name}</h1>
+            <p className="auth-subtitle">سجّل الدخول للوصول إلى مساحة العمل. يحدد النظام دورك تلقائيًا.</p>
+            {signupDone && <div className="notice success">تم إنشاء الحساب بنجاح. سجّل الدخول الآن.</div>}
+            {notice && <NoticeBox notice={notice} />}
+            <form onSubmit={submit}>
+              <label>اسم المستخدم أو البريد الإلكتروني
+                <input value={identifier} onChange={(e) => setIdentifier(e.target.value)} placeholder="اسم المستخدم أو name@example.com" required autoComplete="username" />
+              </label>
+              <label>كلمة المرور
+                <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" required autoComplete="current-password" />
+              </label>
+              <button className="primary-button auth-submit" disabled={formLoading}>
+                {formLoading ? <><span className="button-spinner" /> جارٍ التحقق...</> : <>تسجيل الدخول <ChevronLeft size={17} /></>}
+              </button>
+            </form>
+            <button type="button" className="auth-toggle-link" onClick={() => { setMode('signup'); setNotice(null); }}>
+              ليس لديك حساب؟ <strong>إنشاء حساب جديد للمعلمين</strong>
             </button>
-          </form>
-          <div className="auth-note"><ShieldCheck size={15} /> الدخول موحد لجميع المستخدمين</div>
+            <div className="auth-note"><ShieldCheck size={15} /> الدخول موحد لجميع المستخدمين</div>
+          </> : <>
+            <p className="auth-kicker">حساب جديد</p>
+            <h1>تسجيل معلم</h1>
+            <p className="auth-subtitle">أنشئ حسابك وادخل مباشرة إلى بوابة المعلم. يُمنح الحساب صلاحية معلم تلقائيًا.</p>
+            {notice && <NoticeBox notice={notice} />}
+            <form onSubmit={submitSignup}>
+              <label>الاسم
+                <input value={signupName} onChange={(e) => setSignupName(e.target.value)} placeholder="اسمك الكامل" required minLength={2} />
+              </label>
+              <label>البريد الإلكتروني
+                <input type="email" value={signupEmail} onChange={(e) => setSignupEmail(e.target.value)} placeholder="name@example.com" required autoComplete="email" />
+              </label>
+              <label>كلمة المرور
+                <input type="password" value={signupPassword} onChange={(e) => setSignupPassword(e.target.value)} placeholder="اختر كلمة مرور" required minLength={4} autoComplete="new-password" />
+              </label>
+              <button className="primary-button auth-submit" disabled={signupLoading}>
+                {signupLoading ? <><span className="button-spinner" /> جارٍ الإنشاء...</> : <>إنشاء الحساب <CheckCircle2 size={17} /></>}
+              </button>
+            </form>
+            <button type="button" className="auth-toggle-link" onClick={() => { setMode('login'); setNotice(null); }}>
+              لديك حساب بالفعل؟ <strong>تسجيل الدخول</strong>
+            </button>
+          </>}
         </div>
         <p className="auth-footer">حلقات الشيخين سعد وعبدالعزيز الموسى · فرع الرياض</p>
       </main>
