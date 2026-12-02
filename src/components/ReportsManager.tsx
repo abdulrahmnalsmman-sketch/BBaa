@@ -113,7 +113,7 @@ export function ReportsManager({ setNotice }: { setNotice: (n: Notice) => void }
     setLoading(true);
 
     const [sessionRes, halqatRes, surahsRes] = await Promise.all([
-      supabase.from('yawm_sessions').select('id,name,session_date,status,target_juz').order('session_date', { ascending: false }),
+      supabase.from('yawm_sessions').select('id,name,session_date,status,target_juz').is('archived_at', null).order('session_date', { ascending: false }),
       supabase.from('halqat').select('id,name,is_active').eq('is_active', true).order('name'),
       supabase.from('quran_surahs').select('id,surah_number,name,ayah_count,start_page,end_page,line_count,face_count,page_count').order('surah_number'),
     ]);
@@ -131,6 +131,7 @@ export function ReportsManager({ setNotice }: { setNotice: (n: Notice) => void }
         yawm_sessions!session_id(name),
         halqat!halaqa_id(name)`);
     if (filterSession !== 'all') query = query.eq('session_id', filterSession);
+    else query = query.is('yawm_sessions.archived_at', null);
     if (filterTeacher !== 'all') query = query.eq('teacher_id', filterTeacher);
     if (filterHalqa !== 'all') query = query.eq('halaqa_id', filterHalqa);
     if (filterStudent !== 'all') query = query.eq('student_id', filterStudent);
