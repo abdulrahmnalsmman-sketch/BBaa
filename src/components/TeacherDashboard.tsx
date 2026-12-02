@@ -8,7 +8,7 @@ type Notice = { type: 'success' | 'error'; text: string } | null;
 
 const statusLabels: Record<SessionStatus, string> = { scheduled: 'مجدولة', open: 'مفتوحة', closed: 'مغلقة' };
 
-const sessionColumns = 'id,name,session_date,start_time,end_time,status';
+const sessionColumns = 'id,name,session_date,start_time,end_time,status,archived_at';
 
 export function TeacherDashboard({ user, setNotice }: { user: Profile; setNotice: (n: Notice) => void }) {
   const [sessions, setSessions] = useState<YawmSession[]>([]);
@@ -23,7 +23,8 @@ export function TeacherDashboard({ user, setNotice }: { user: Profile; setNotice
     if (error) { setNotice({ type: 'error', text: 'تعذر تحميل الأيام.' }); return; }
     const rows = ((data ?? []) as unknown as { yawm_sessions: YawmSession | null }[])
       .map((r) => r.yawm_sessions)
-      .filter((s): s is YawmSession => s !== null && s.status !== 'closed')
+      .filter((s): s is YawmSession =>
+        s !== null && s.status !== 'closed' && s.archived_at == null)
       .sort((a, b) => b.session_date.localeCompare(a.session_date));
     setSessions(rows);
   }, [user.id, setNotice]);

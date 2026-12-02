@@ -27,6 +27,16 @@ export function TeacherHalqaWorkflow({
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
+    const { data: currentSession } = await supabase
+      .from('yawm_sessions')
+      .select('status, archived_at')
+      .eq('id', session.id)
+      .maybeSingle();
+    if (!currentSession || currentSession.archived_at != null || currentSession.status !== 'open') {
+      setNotice({ type: 'error', text: 'هذا اليوم لم يعد متاحًا أو تم إلغاؤه.' });
+      onBack();
+      return;
+    }
     const [{ data: rosterRows, error: rosterError }, { data: attRows }, { data: surahRows }] = await Promise.all([
       supabase
         .from('session_student_assignments')
@@ -53,7 +63,7 @@ export function TeacherHalqaWorkflow({
     setAttendance(map);
 
     setLoading(false);
-  }, [session.id, teacherId, setNotice]);
+  }, [session.id, teacherId, setNotice, onBack]);
 
   useEffect(() => { void load(); }, [load]);
 
