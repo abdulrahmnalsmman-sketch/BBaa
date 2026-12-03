@@ -574,3 +574,68 @@ h1 { letter-spacing: 0; }
   .auth-split { flex-direction: column; }
   .auth-showcase { display: none; }
 }
+
+/* ═══ Halqa student picker ═══ */
+.halqa-picker-toolbar { background: #f0f7f5; border: 1px solid #dcece7; border-radius: 12px; padding: 12px 14px; }
+.halqa-search { flex: 1; width: auto; max-width: 420px; height: 44px; border-color: #c8ddd8; background: #fff; }
+.halqa-search input { font-size: 12px; }
+.halqa-student-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 9px; }
+.halqa-student-option {
+  display: flex; align-items: center; gap: 9px;
+  border: 1px solid #e0ebe8; background: #fff; color: #385156;
+  border-radius: 11px; padding: 11px 13px; font-size: 12px; text-align: right;
+  transition: all .16s ease; min-height: 48px;
+}
+.halqa-student-option:hover:not(:disabled) { border-color: #9cc1ba; background: #f3f9f7; transform: translateY(-1px); }
+.halqa-student-option.selected { border-color: #024f63; background: #eaf3f2; box-shadow: 0 3px 10px rgba(2, 79, 99, .08); }
+.halqa-student-option:disabled { cursor: default; opacity: .85; }
+.halqa-student-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.halqa-student-option small { color: #8b999a; font-size: 9px; }
+.halqa-student-option.selected small { color: #024f63; font-weight: 700; }
+.halqa-check {
+  width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0;
+  border: 2px solid #d3e2df; display: grid; place-items: center; color: #fff;
+  transition: all .16s ease;
+}
+.halqa-student-option.selected .halqa-check { background: #024f63; border-color: #024f63; }
+.halqa-student-option:disabled .halqa-check { background: #6d9293; border-color: #6d9293; }
+
+/* ═══ Admin curriculum picker (student form) ═══ */
+.student-curriculum-picker {
+  border: 1px solid #e0ebe8; background: #f7faf9; border-radius: 13px;
+  padding: 17px; display: grid; gap: 13px;
+}
+.student-curriculum-picker .form-heading { margin-bottom: 0; }
+.student-curriculum-picker .form-heading h2 { font-size: 13px; }
+.curriculum-mode-switch { display: flex; background: #eef3f2; border-radius: 10px; padding: 4px; gap: 4px; }
+.curriculum-mode-switch button {
+  flex: 1; min-height: 40px; border: 0; background: transparent;
+  color: #718487; border-radius: 8px; font-size: 11px; transition: all .18s ease;
+}
+.curriculum-mode-switch button.active { background: #024f63; color: #fff; font-weight: 700; }
+.juz-picker-grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 7px; }
+.juz-picker-grid button {
+  min-height: 42px; border: 1px solid #dfe8e5; background: #fff;
+  color: #527478; border-radius: 9px; font-size: 12px; font-weight: 600;
+  transition: all .15s ease; font-variant-numeric: tabular-nums;
+}
+.juz-picker-grid button:hover { border-color: #9cc1ba; background: #f0f7f5; }
+.juz-picker-grid button.selected { background: #024f63; color: #fff; border-color: #024f63; box-shadow: 0 3px 9px rgba(2, 79, 99, .22); }
+.form-loading-note { display: inline-flex; align-items: center; gap: 7px; color: #6d9293; font-size: 11px; }
+
+/* ═══ Teacher read-only approved curriculum ═══ */
+.curriculum-readonly-field {
+  background: #f7faf9; border: 1px solid #e0ebe8; border-radius: 11px;
+  padding: 13px 15px;
+}
+.curriculum-readonly-field span { display: block; color: #8b999a; font-size: 10px; }
+.curriculum-readonly-field strong { display: block; color: #024f63; font-size: 15px; margin-top: 5px; }
+.curriculum-readonly-note {
+  display: flex; align-items: center; gap: 7px;
+  color: #a17b3f; background: #f9f3e8; border: 1px solid #efe2c9;
+  border-radius: 10px; padding: 10px 13px; font-size: 11px; margin: 0;
+}
+@media (max-width: 600px) {
+  .halqa-student-list { grid-template-columns: 1fr; }
+  .juz-picker-grid { grid-template-columns: repeat(6, 1fr); }
+}
