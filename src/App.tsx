@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useAnimatedNumber } from '@/hooks/useAnimatedNumber';
 import { useScrollReveal } from '@/hooks/useScrollReveal';
 import { sessionStatusLabels } from '@/lib/labels';
+import { normalizeArabic } from '@/lib/arabic';
 import {
   BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate,
 } from 'react-router-dom';
@@ -542,7 +543,13 @@ function StudentsManager({ setNotice }: { setNotice: (n: Notice) => void }) {
     else setStudents((data ?? []) as Student[]);
   };
   useEffect(() => { void load(); }, []);
-  const filtered = students.filter((s) => s.is_active).filter((s) => s.name.includes(query) || (s.internal_id ?? '').includes(query) || (s.halqa ?? '').includes(query));
+  const filtered = students.filter((s) => s.is_active).filter((s) => {
+    const q = normalizeArabic(query);
+    if (!q) return true;
+    return normalizeArabic(s.name).includes(q)
+      || normalizeArabic(s.internal_id ?? '').includes(q)
+      || normalizeArabic(s.halqa ?? '').includes(q);
+  });
 
   if (selectedStudent) return <StudentProfile student={selectedStudent} onBack={() => { setSelectedStudent(null); void load(); }} setNotice={setNotice} />;
   if (showImport) return <StudentImport onBack={() => setShowImport(false)} onDone={() => { setShowImport(false); void load(); }} setNotice={setNotice} />;
@@ -592,7 +599,13 @@ function ArchivedStudentsManager({ setNotice }: { setNotice: (n: Notice) => void
 
   if (selectedStudent) return <StudentProfile student={selectedStudent} onBack={() => { setSelectedStudent(null); void load(); }} setNotice={setNotice} />;
 
-  const filtered = students.filter((s) => s.name.includes(query) || (s.internal_id ?? '').includes(query) || (s.halqa ?? '').includes(query));
+  const filtered = students.filter((s) => {
+    const q = normalizeArabic(query);
+    if (!q) return true;
+    return normalizeArabic(s.name).includes(q)
+      || normalizeArabic(s.internal_id ?? '').includes(q)
+      || normalizeArabic(s.halqa ?? '').includes(q);
+  });
 
   return <>
     <PageHeading eyebrow="إدارة الطلاب" title="الطلاب المؤرشفون" subtitle="الطلاب المؤرشفون لا يظهرون في القوائم النشطة، ويمكن استرجاعهم في أي وقت." />
@@ -631,12 +644,53 @@ function StudentForm({ student, onCancel, onSave, setNotice }: { student: Studen
   const [toSurah, setToSurah] = useState('');
   const [selectedJuzs, setSelectedJuzs] = useState<number[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadingCurriculum, setLoadingCurriculum] = useState(false);
+  const [existingCurriculumId, setExistingCurriculumId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (student) return;
     void supabase.from('quran_surahs').select('id, surah_number, name').order('surah_number')
       .then(({ data }) => setSurahs((data ?? []) as { id: string; surah_number: number; name: string }[]));
-  }, [student]);
+  }, []);
+
+  // fill the curriculum picker with the student's active curriculum (edit mode)
+  useEffect(() => {
+    if (!student) return;
+    setLoadingCurriculum(true);
+    void (async () => {
+      const { data } = await supabase
+        .from('student_curricula')
+        .select('id, student_curriculum_items(item_type, surah_id, juz_id, sort_order, quran_surahs(surah_number))')
+        .eq('student_id', student.id)
+        .eq('is_active', true)
+        .order('created_at', { ascending: false })
+        .limit(1);
+      type ItemRow = { item_type: string; surah_id: string | null; juz_id: string | null; sort_order: number; quran_surahs: { surah_number: number } | null };
+      const curriculum = ((data ?? [])[0] as unknown as { id: string; student_curriculum_items: ItemRow[] } | undefined);
+      if (curriculum) {
+        setExistingCurriculumId(curriculum.id);
+        const items = (curriculum.student_curriculum_items ?? []).sort((a, b) => a.sort_order - b.sort_order);
+        const juzItems = items.filter((i) => i.item_type === 'juz' && i.juz_id);
+        if (juzItems.length > 0) {
+          setCurriculumMode('juz');
+          const { data: juzRows } = await supabase.from('quran_juz').select('id, juz_number').in('id', juzItems.map((i) => i.juz_id as string));
+          setSelectedJuzs(((juzRows ?? []) as { juz_number: number }[]).map((j) => j.juz_number).sort((a, b) => a - b));
+        } else {
+          setCurriculumMode('surah');
+          const withNumbers = items.filter((i) => i.surah_id && i.quran_surahs);
+          if (withNumbers.length > 0) {
+            const numbers = withNumbers.map((i) => i.quran_surahs!.surah_number).sort((a, b) => a - b);
+            const min = numbers[0];
+            const max = numbers[numbers.length - 1];
+            const fromRow = surahs.find((s) => s.surah_number === min);
+            const toRow = surahs.find((s) => s.surah_number === max);
+            if (fromRow) setFromSurah(fromRow.id);
+            if (toRow) setToSurah(toRow.id);
+          }
+        }
+      }
+      setLoadingCurriculum(false);
+    })();
+  }, [student, surahs]);
 
   const curriculumLabel = curriculumMode === 'surah'
     ? (fromSurah && toSurah ? `من سورة ${surahs.find((s) => s.id === fromSurah)?.name ?? ''} إلى ${surahs.find((s) => s.id === toSurah)?.name ?? ''}` : '')
@@ -650,14 +704,51 @@ function StudentForm({ student, onCancel, onSave, setNotice }: { student: Studen
     event.preventDefault();
     setLoading(true);
     if (student) {
+      const newLabel = curriculumLabel;
       const { error } = await supabase.rpc('admin_update_student', {
         p_id: student.id, p_name: name, p_basic_info: notes, p_is_active: isActive,
         p_internal_id: internalId || null, p_halqa: halqa || null,
-        p_current_portion: portion || null, p_notes: notes || null,
+        p_current_portion: newLabel || portion || null, p_notes: notes || null,
       });
+      if (error) {
+        setLoading(false);
+        setNotice({ type: 'error', text: 'تعذر تعديل الطالب.' });
+        return;
+      }
+      // apply curriculum changes when the admin picked a new scope
+      if (newLabel) {
+        let curriculumId = existingCurriculumId;
+        if (!curriculumId) {
+          const { data: curriculum, error: curriculumError } = await supabase.rpc('admin_create_curriculum', {
+            p_student_id: student.id,
+            p_name: newLabel,
+          });
+          if (curriculumError || !curriculum) {
+            setLoading(false);
+            setNotice({ type: 'error', text: 'تم تعديل بيانات الطالب، لكن تعذر إنشاء المقرر.' });
+            return;
+          }
+          curriculumId = (curriculum as { id: string }).id;
+        }
+        const { error: itemsError } = curriculumMode === 'surah'
+          ? await supabase.rpc('admin_add_curriculum_by_surah_range', {
+            p_curriculum_id: curriculumId,
+            p_from_surah: surahs.find((s) => s.id === fromSurah)?.surah_number ?? 0,
+            p_to_surah: surahs.find((s) => s.id === toSurah)?.surah_number ?? 0,
+          })
+          : await supabase.rpc('admin_add_curriculum_by_juz_list', {
+            p_curriculum_id: curriculumId,
+            p_juz_numbers: selectedJuzs,
+          });
+        if (itemsError) {
+          setLoading(false);
+          setNotice({ type: 'error', text: 'تم تعديل بيانات الطالب، لكن تعذر حفظ تفاصيل المقرر.' });
+          return;
+        }
+      }
       setLoading(false);
-      if (error) setNotice({ type: 'error', text: 'تعذر تعديل الطالب.' });
-      else { setNotice({ type: 'success', text: 'تم تعديل بيانات الطالب.' }); onSave(); }
+      setNotice({ type: 'success', text: 'تم تعديل بيانات الطالب ومقرره.' });
+      onSave();
       return;
     }
 

@@ -38,7 +38,7 @@ export function SessionDetailManager({
         <button className={`session-tab ${activeTab === 'details' ? 'active' : ''}`} onClick={() => setActiveTab('details')}>تفاصيل اليوم</button>
         <button className={`session-tab ${activeTab === 'teachers' ? 'active' : ''}`} onClick={() => setActiveTab('teachers')}>المعلمون</button>
         <button className={`session-tab ${activeTab === 'supervisors' ? 'active' : ''}`} onClick={() => setActiveTab('supervisors')}>المشرفون</button>
-        <button className={`session-tab ${activeTab === 'students' ? 'active' : ''}`} onClick={() => setActiveTab('students')}>الطلاب والتوزيع</button>
+        <button className={`session-tab ${activeTab === 'students' ? 'active' : ''}`} onClick={() => setActiveTab('students')}>الطلاب</button>
         <button className={`session-tab ${activeTab === 'attendance' ? 'active' : ''}`} onClick={() => setActiveTab('attendance')}>الحضور</button>
         <button className={`session-tab ${activeTab === 'recitations' ? 'active' : ''}`} onClick={() => setActiveTab('recitations')}>التسميعات</button>
       </div>
@@ -194,8 +194,8 @@ function SessionTeachersTab({ session, setNotice }: { session: YawmSession; setN
         <div className="info-list">
           <p><Check size={15} /> المعلم المسند يرى اليوم في حسابه عند فتحه</p>
           <p><Check size={15} /> لا يرى المعلم الأيام غير المسندة إليه</p>
-          <p><Check size={15} /> يمكن توزيع الطلاب على المعلمين من تبويب الطلاب</p>
-          <p><Check size={15} /> تعديل التوزيع ينعكس فورًا في حساب المعلم</p>
+          <p><Check size={15} /> كل معلم يختار طلابه بنفسه من واجهته عبر «إنشاء الحلقة»</p>
+          <p><Check size={15} /> لا يتم توزيع الطلاب من لوحة الإدارة</p>
         </div>
       </div>
     </div>
@@ -272,20 +272,17 @@ function SessionSupervisorsTab({ session, setNotice }: { session: YawmSession; s
   );
 }
 
-/* ── Students Tab ── */
-function SessionStudentsTab({ session, setNotice }: { session: YawmSession; setNotice: (n: Notice) => void }) {
+/* ── Students Tab (read-only roster: teachers pick their own students) ── */
+function SessionStudentsTab({ session }: { session: YawmSession; setNotice: (n: Notice) => void }) {
   const [assignments, setAssignments] = useState<{ student: Student; teacherId: string | null }[]>([]);
   const [teachers, setTeachers] = useState<Profile[]>([]);
-  const [allStudents, setAllStudents] = useState<Student[]>([]);
-  const [showAdd, setShowAdd] = useState(false);
-  const [selectedStudent, setSelectedStudent] = useState('');
-  const [selectedTeacher, setSelectedTeacher] = useState('');
+  const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
-    const [{ data: ssaRows }, { data: teacherRows }, { data: studentRows }] = await Promise.all([
+    const [{ data: ssaRows }, { data: teacherRows }, { data: sessionStudentRows }] = await Promise.all([
       supabase.from('session_student_assignments').select('student_id, teacher_id').eq('session_id', session.id),
       supabase.from('session_teachers').select('teacher_id, profiles!inner(id, email, display_name, role, is_active, username)').eq('session_id', session.id),
-      supabase.from('students').select('*').eq('is_active', true).order('name'),
+      supabase.from('session_students').select('student_id').eq('session_id', session.id),
     ]);
 
     const teacherList = (teacherRows ?? []).flatMap((r: { profiles: Profile[] }) => r.profiles ?? []).filter(Boolean) as Profile[];
@@ -294,97 +291,42 @@ function SessionStudentsTab({ session, setNotice }: { session: YawmSession; setN
     const assignmentMap = new Map<string, string>();
     (ssaRows ?? []).forEach((r: { student_id: string; teacher_id: string }) => assignmentMap.set(r.student_id, r.teacher_id));
 
-    // Also get students from session_students (may not have teacher assignment yet)
-    const { data: sessionStudentRows } = await supabase.from('session_students').select('student_id').eq('session_id', session.id);
     const sessionStudentIds = new Set((sessionStudentRows ?? []).map((r: { student_id: string }) => r.student_id));
-
-    const assignedStudents = ((studentRows ?? []) as Student[]).filter((s) => sessionStudentIds.has(s.id));
-    setAssignments(assignedStudents.map((s) => ({ student: s, teacherId: assignmentMap.get(s.id) ?? null })));
-    setAllStudents(((studentRows ?? []) as Student[]).filter((s) => !sessionStudentIds.has(s.id)));
+    if (sessionStudentIds.size > 0) {
+      const { data: studentData } = await supabase.from('students').select('*').in('id', Array.from(sessionStudentIds)).order('name');
+      setAssignments(((studentData ?? []) as Student[]).map((s) => ({ student: s, teacherId: assignmentMap.get(s.id) ?? null })));
+    } else {
+      setAssignments([]);
+    }
+    setLoading(false);
   }, [session.id]);
 
   useEffect(() => { void load(); }, [load]);
 
-  const addStudent = async () => {
-    if (!selectedStudent) { setNotice({ type: 'error', text: 'اختر طالبًا.' }); return; }
-    if (!selectedTeacher) { setNotice({ type: 'error', text: 'اختر معلمًا.' }); return; }
-    const { error } = await supabase.rpc('admin_assign_student_to_teacher', {
-      p_session_id: session.id, p_student_id: selectedStudent, p_teacher_id: selectedTeacher,
-    });
-    if (error) setNotice({ type: 'error', text: 'تعذر توزيع الطالب.' });
-    else {
-      setNotice({ type: 'success', text: 'تم توزيع الطالب على المعلم.' });
-      setSelectedStudent(''); setSelectedTeacher(''); setShowAdd(false); void load();
-    }
-  };
-
-  const reassign = async (studentId: string, teacherId: string) => {
-    const { error } = await supabase.rpc('admin_assign_student_to_teacher', {
-      p_session_id: session.id, p_student_id: studentId, p_teacher_id: teacherId,
-    });
-    if (error) setNotice({ type: 'error', text: 'تعذر إعادة التوزيع.' });
-    else { setNotice({ type: 'success', text: 'تم إعادة توزيع الطالب.' }); void load(); }
-  };
-
-  const removeStudent = async (studentId: string) => {
-    const { error } = await supabase.rpc('admin_unassign_student', { p_session_id: session.id, p_student_id: studentId });
-    if (error) setNotice({ type: 'error', text: 'تعذر إزالة الطالب.' });
-    else { setNotice({ type: 'success', text: 'تمت إزالة الطالب من اليوم.' }); void load(); }
-  };
-
   return (
     <div className="panel-card" style={{ padding: '22px' }}>
       <div className="panel-heading">
-        <div><h2>توزيع الطلاب على المعلمين</h2><p>{assignments.length} طالب في هذا اليوم</p></div>
-        <button className="primary-button" onClick={() => setShowAdd(!showAdd)}><Plus size={17} /> إضافة طالب</button>
+        <div><h2>طلاب هذا اليوم</h2><p>{assignments.length} طالب · كل معلم يختار طلابه من واجهته عبر «إنشاء الحلقة»</p></div>
+        <Users size={20} color="#6d9293" />
       </div>
-
-      {showAdd && (
-        <div className="add-student-form" style={{ marginBottom: '18px' }}>
-          <div className="form-grid">
-            <label>الطالب
-              <select value={selectedStudent} onChange={(e) => setSelectedStudent(e.target.value)}>
-                <option value="">اختر طالبًا</option>
-                {allStudents.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select>
-            </label>
-            <label>المعلم
-              <select value={selectedTeacher} onChange={(e) => setSelectedTeacher(e.target.value)}>
-                <option value="">اختر معلمًا</option>
-                {teachers.map((t) => <option key={t.id} value={t.id}>{t.display_name}</option>)}
-              </select>
-            </label>
-          </div>
-          <div className="form-actions">
-            <button className="secondary-button" onClick={() => setShowAdd(false)}>إلغاء</button>
-            <button className="primary-button" onClick={() => void addStudent()}><Check size={16} /> توزيع</button>
-          </div>
+      {loading && <div className="empty-state">جارٍ التحميل...</div>}
+      {!loading && (
+        <div className="data-table">
+          <div className="table-head"><span>الطالب</span><span>الحلقة</span><span>المقرر</span><span>المعلم المختار</span></div>
+          {assignments.map(({ student, teacherId }) => {
+            const teacher = teachers.find((t) => t.id === teacherId);
+            return (
+              <div className="table-row" key={student.id} style={{ gridTemplateColumns: '1.2fr 1fr 1.2fr 1fr' }}>
+                <strong>{student.name}</strong>
+                <span>{student.halqa || '—'}</span>
+                <span>{student.current_portion || '—'}</span>
+                <strong>{teacher ? teacher.display_name : '— لم يُختار بعد —'}</strong>
+              </div>
+            );
+          })}
+          {assignments.length === 0 && <div className="empty-state">لم يختر أي معلم طلابه في هذا اليوم بعد.</div>}
         </div>
       )}
-
-      <div className="data-table">
-        <div className="table-head"><span>الطالب</span><span>المعلم</span><span>الحلقة</span><span>المقرر</span><span /></div>
-        {assignments.map(({ student, teacherId }) => {
-          const teacher = teachers.find((t) => t.id === teacherId);
-          return (
-            <div className="table-row" key={student.id}>
-              <strong>{student.name}</strong>
-              <select
-                value={teacherId ?? ''}
-                onChange={(e) => void reassign(student.id, e.target.value)}
-                style={{ height: '31px', fontSize: '10px', border: '1px solid #dfe8e5', borderRadius: '6px', padding: '0 6px', color: '#385156' }}
-              >
-                <option value="">— بدون معلم —</option>
-                {teachers.map((t) => <option key={t.id} value={t.id}>{t.display_name}</option>)}
-              </select>
-              <span>{student.halqa || '—'}</span>
-              <span>{student.current_portion || '—'}</span>
-              <button className="row-more" onClick={() => void removeStudent(student.id)}><UserMinus size={14} /></button>
-            </div>
-          );
-        })}
-        {assignments.length === 0 && <div className="empty-state">لم يتم توزيع طلاب بعد.</div>}
-      </div>
     </div>
   );
 }
