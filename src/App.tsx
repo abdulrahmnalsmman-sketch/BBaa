@@ -635,7 +635,6 @@ function StudentForm({ student, onCancel, onSave, setNotice }: { student: Studen
   const [name, setName] = useState(student?.name ?? '');
   const [internalId, setInternalId] = useState(student?.internal_id ?? '');
   const [halqa, setHalqa] = useState(student?.halqa ?? '');
-  const [portion, setPortion] = useState(student?.current_portion ?? '');
   const [notes, setNotes] = useState(student?.notes ?? '');
   const [isActive, setIsActive] = useState(student?.is_active ?? true);
   const [curriculumMode, setCurriculumMode] = useState<'surah' | 'juz'>('surah');
@@ -708,7 +707,7 @@ function StudentForm({ student, onCancel, onSave, setNotice }: { student: Studen
       const { error } = await supabase.rpc('admin_update_student', {
         p_id: student.id, p_name: name, p_basic_info: notes, p_is_active: isActive,
         p_internal_id: internalId || null, p_halqa: halqa || null,
-        p_current_portion: newLabel || portion || null, p_notes: notes || null,
+        p_current_portion: newLabel || student.current_portion || null, p_notes: notes || null,
       });
       if (error) {
         setLoading(false);
@@ -752,7 +751,7 @@ function StudentForm({ student, onCancel, onSave, setNotice }: { student: Studen
       return;
     }
 
-    const selectedPortion = curriculumLabel || portion || null;
+    const selectedPortion = curriculumLabel || null;
     const { data, error } = await supabase.rpc('admin_create_student', {
       p_name: name, p_basic_info: notes, p_enrollment_date: new Date().toISOString().slice(0, 10),
       p_internal_id: internalId || null, p_halqa: halqa || null,
@@ -802,10 +801,10 @@ function StudentForm({ student, onCancel, onSave, setNotice }: { student: Studen
     <div className="form-grid">
       <label>المعرف الداخلي (اختياري)<input value={internalId} onChange={(e) => setInternalId(e.target.value)} placeholder="مثال: 1024" /></label>
       <label>الحلقة (اختياري)<input value={halqa} onChange={(e) => setHalqa(e.target.value)} placeholder="مثال: حلقة الفجر" /></label>
-      {student && <label>المقرر الحالي<input value={portion} onChange={(e) => setPortion(e.target.value)} placeholder="يظهر للمعلم للقراءة فقط" /></label>}
     </div>
-    {!student && <div className="student-curriculum-picker">
-      <div className="form-heading"><div><h2>المقرر الأصلي للطالب</h2><p>يحدده مدير النظام ويظهر للمعلم دون إمكانية التعديل.</p></div></div>
+    <div className="student-curriculum-picker">
+      <div className="form-heading"><div><h2>المقرر الأصلي للطالب</h2><p>{student ? 'المقرر الحالي محدد أدناه — عدّله ثم احفظ.' : 'يحدده مدير النظام ويظهر للمعلم دون إمكانية التعديل.'}</p></div></div>
+      {loadingCurriculum && <span className="form-loading-note">جارٍ تحميل المقرر الحالي...</span>}
       <div className="curriculum-mode-switch">
         <button type="button" className={curriculumMode === 'surah' ? 'active' : ''} onClick={() => setCurriculumMode('surah')}>عن طريق السور</button>
         <button type="button" className={curriculumMode === 'juz' ? 'active' : ''} onClick={() => setCurriculumMode('juz')}>عن طريق الأجزاء</button>
@@ -820,7 +819,7 @@ function StudentForm({ student, onCancel, onSave, setNotice }: { student: Studen
       </div> : <div className="juz-picker-grid">
         {Array.from({ length: 30 }, (_, index) => index + 1).map((juz) => <button type="button" key={juz} className={selectedJuzs.includes(juz) ? 'selected' : ''} onClick={() => toggleJuz(juz)}>{juz}</button>)}
       </div>}
-    </div>}
+    </div>
     <label>ملاحظات<textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="ملاحظات إضافية" className="form-textarea" /></label>
     {student && <label className="check-field"><input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} /> الطالب نشط</label>}
     {loading && <span className="form-loading-note">جارٍ حفظ بيانات الطالب والمقرر...</span>}

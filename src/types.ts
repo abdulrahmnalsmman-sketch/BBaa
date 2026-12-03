@@ -106,6 +106,7 @@ export type YawmSession = {
   start_time: string;
   end_time: string;
   status: SessionStatus;
+  archived_at?: string | null;
   target_juz?: number;
   num_halqat?: number;
   notes?: string;

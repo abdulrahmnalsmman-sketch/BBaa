@@ -23,7 +23,7 @@ export function TeacherHalqaWorkflow({
   const [stage, setStage] = useState<Stage>('attendance');
   const [fromSurah, setFromSurah] = useState('');
   const [toSurah, setToSurah] = useState('');
-  const [curriculumName, setCurriculumName] = useState('');
+  const [curriculumName, setCurriculumName] = useState<string | null>('');
   const [currentIndex, setCurrentIndex] = useState(0);
   const [loading, setLoading] = useState(true);
 
@@ -123,7 +123,7 @@ export function TeacherHalqaWorkflow({
       setCurriculumName(curriculum?.name ?? '');
       if (items.length > 0 && items[0].surah_id && items[items.length - 1].surah_id) {
         setFromSurah(items[0].surah_id);
-        setToSurah(items[items.length - 1].surah_id);
+        setToSurah(items[items.length - 1].surah_id!);
       }
     })();
   }, [current, surahs, setNotice]);
