@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import {
-  ChevronLeft, Clock3, Plus, X, Pencil, Users, ShieldCheck, CheckCircle2,
+  ChevronLeft, Clock3, Plus, X, Pencil, Users, ShieldCheck, CheckCircle2, Search,
   CalendarDays, UserPlus, UserMinus, Save, BookOpen, Check, AlertCircle, Eye,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -275,7 +275,7 @@ function SessionSupervisorsTab({ session, setNotice }: { session: YawmSession; s
 
 /* ── Students Tab: admin adds participants to the day (no teacher assignment) ── */
 function SessionStudentsTab({ session, setNotice }: { session: YawmSession; setNotice: (n: Notice) => void }) {
-  const [participants, setParticipants] = useState<{ student: Student; teacherId: string | null }[]>([]);
+  const [participants, setParticipants] = useState<{ student: Student; teacherName: string | null }[]>([]);
   const [available, setAvailable] = useState<Student[]>([]);
   const [query, setQuery] = useState('');
   const [showAdd, setShowAdd] = useState(false);
@@ -289,6 +289,12 @@ function SessionStudentsTab({ session, setNotice }: { session: YawmSession; setN
       supabase.from('session_students').select('student_id').eq('session_id', session.id),
     ]);
 
+    const teacherIds = [...new Set((ssaRows ?? []).map((r: { teacher_id: string }) => r.teacher_id))];
+    const { data: teacherRows } = teacherIds.length > 0
+      ? await supabase.from('profiles').select('id, display_name').in('id', teacherIds)
+      : { data: [] as { id: string; display_name: string }[] | null };
+    const teacherNames = new Map<string, string>((teacherRows ?? []).map((t: { id: string; display_name: string }) => [t.id, t.display_name]));
+
     const assignmentMap = new Map<string, string>();
     (ssaRows ?? []).forEach((r: { student_id: string; teacher_id: string }) => assignmentMap.set(r.student_id, r.teacher_id));
 
@@ -298,7 +304,7 @@ function SessionStudentsTab({ session, setNotice }: { session: YawmSession; setN
       const { data: studentData } = await supabase.from('students').select('*').in('id', Array.from(sessionStudentIds)).order('name');
       rosterStudents = ((studentData ?? []) as Student[]);
     }
-    setParticipants(rosterStudents.map((s) => ({ student: s, teacherId: assignmentMap.get(s.id) ?? null })));
+    setParticipants(rosterStudents.map((s) => ({ student: s, teacherName: teacherNames.get(assignmentMap.get(s.id) ?? '') ?? null })));
 
     const { data: allActive } = await supabase.from('students').select('*').eq('is_active', true).order('name');
     setAvailable(((allActive ?? []) as Student[]).filter((s) => !sessionStudentIds.has(s.id)));
@@ -381,12 +387,12 @@ function SessionStudentsTab({ session, setNotice }: { session: YawmSession; setN
       {!loading && (
         <div className="data-table">
           <div className="table-head"><span>الطالب</span><span>الحلقة</span><span>المقرر</span><span>المعلم المختار</span><span /></div>
-          {participants.map(({ student, teacherId }) => (
+          {participants.map(({ student, teacherName }) => (
             <div className="table-row" key={student.id}>
               <strong>{student.name}</strong>
               <span>{student.halqa || '—'}</span>
               <span>{student.current_portion || '—'}</span>
-              <strong>{teacherId ? 'اختره معلم' : '— لم يُختار بعد —'}</strong>
+              <strong>{teacherName ?? '— لم يُختار بعد —'}</strong>
               <button className="row-more" onClick={() => void removeParticipant(student.id)}><X size={15} /></button>
             </div>
           ))}

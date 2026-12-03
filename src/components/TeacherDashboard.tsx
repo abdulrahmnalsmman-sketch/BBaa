@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CalendarDays, CheckCircle2, ChevronLeft, Clock3, Search, Users, UserPlus, Sparkles, Save } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { normalizeArabic } from '@/lib/arabic';
 import { sessionStatusLabels as statusLabels } from '@/lib/labels';
 import { useScrollReveal } from '@/hooks/useScrollReveal';
 import { TeacherHalqaWorkflow } from '@/components/TeacherHalqaWorkflow';
@@ -101,7 +102,7 @@ export function TeacherDashboard({ user, setNotice }: { user: Profile; setNotice
   </>;
 }
 
-/* ── Student Picker Panel ── */
+/* ── Student Picker Panel (roster limited to students the admin added to the day) ── */
 function StudentPickerPanel({ session, teacherId, onBack, onDone, setNotice }: {
   session: YawmSession;
   teacherId: string;
@@ -118,13 +119,16 @@ function StudentPickerPanel({ session, teacherId, onBack, onDone, setNotice }: {
 
   useEffect(() => {
     void (async () => {
-      const [{ data: studentsData }, { data: assignedData }, { data: allAssignedData }] = await Promise.all([
-        supabase.from('students').select('*').eq('is_active', true).order('name'),
+      const [{ data: rosterRows }, { data: assignedData }, { data: allAssignedData }] = await Promise.all([
+        supabase.from('session_students').select('students!inner(*)').eq('session_id', session.id).eq('students.is_active', true),
         supabase.from('session_student_assignments').select('student_id').eq('session_id', session.id).eq('teacher_id', teacherId),
         supabase.from('session_student_assignments').select('student_id, teacher_id').eq('session_id', session.id),
       ]);
 
-      const students = (studentsData ?? []) as Student[];
+      const students = (((rosterRows ?? []) as unknown as { students: Student | null }[])
+        .map((r) => r.students)
+        .filter((s): s is Student => s !== null))
+        .sort((a, b) => a.name.localeCompare(b.name, 'ar'));
       setAllStudents(students);
 
       const myStudentIds = new Set(((assignedData ?? []) as { student_id: string }[]).map((r) => r.student_id));
@@ -205,7 +209,7 @@ function StudentPickerPanel({ session, teacherId, onBack, onDone, setNotice }: {
               </button>
             );
           })}
-          {allStudents.length === 0 && <div className="empty-state">لا يوجد طلاب نشطون في النظام.</div>}
+          {allStudents.length === 0 && <div className="empty-state">لم يضف المدير طلابًا إلى هذا اليوم بعد.</div>}
         </div>
       )}
       {removedIds.length > 0 && (
@@ -224,7 +228,7 @@ function StudentPickerPanel({ session, teacherId, onBack, onDone, setNotice }: {
     {availableStudents.length > 0 && (
       <div className="panel-card" style={{ padding: '22px' }}>
         <div className="panel-heading">
-          <div><h2>طلاب متاحون للاستلام</h2><p>طلاب مسجلون مع معلمين آخرين في هذا اليوم</p></div>
+          <div><h2>طلاب متاحون للاستلام</h2><p>طلاب يوم السرد المرتبطون بمعلمين آخرين</p></div>
           <UserPlus size={20} color="#6d9293" />
         </div>
         <div className="halqa-student-list">
@@ -240,7 +244,7 @@ function StudentPickerPanel({ session, teacherId, onBack, onDone, setNotice }: {
   </>;
 }
 
-/* ── Create Halqa Panel: pick students from the whole platform, then start ── */
+/* ── Create Halqa Panel: pick students from the day's roster (added by admin), then start ── */
 function CreateHalqaPanel({ session, teacherId, onBack, onDone, setNotice }: {
   session: YawmSession;
   teacherId: string;
@@ -257,11 +261,15 @@ function CreateHalqaPanel({ session, teacherId, onBack, onDone, setNotice }: {
 
   useEffect(() => {
     void (async () => {
-      const [{ data: studentsData }, { data: assignedData }] = await Promise.all([
-        supabase.from('students').select('*').eq('is_active', true).order('name'),
+      const [{ data: rosterRows }, { data: assignedData }] = await Promise.all([
+        supabase.from('session_students').select('students!inner(*)').eq('session_id', session.id).eq('students.is_active', true),
         supabase.from('session_student_assignments').select('student_id').eq('session_id', session.id).eq('teacher_id', teacherId),
       ]);
-      setStudents((studentsData ?? []) as Student[]);
+      const rosterStudents = (((rosterRows ?? []) as unknown as { students: Student | null }[])
+        .map((r) => r.students)
+        .filter((s): s is Student => s !== null))
+        .sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+      setStudents(rosterStudents);
       setMyIds(new Set(((assignedData ?? []) as { student_id: string }[]).map((r) => r.student_id)));
       setLoading(false);
     })();
@@ -287,7 +295,9 @@ function CreateHalqaPanel({ session, teacherId, onBack, onDone, setNotice }: {
     if (error) {
       const msg = error.message?.includes('session_not_open')
         ? 'يوم السرد غير مفتوح حاليًا.'
-        : 'تعذر إنشاء الحلقة. حاول مرة أخرى.';
+        : error.message?.includes('student_not_in_session')
+          ? 'بعض الطلاب المحددين غير مضافين إلى يوم السرد من قبل المدير.'
+          : 'تعذر إنشاء الحلقة. حاول مرة أخرى.';
       setNotice({ type: 'error', text: msg });
       return;
     }
@@ -295,12 +305,12 @@ function CreateHalqaPanel({ session, teacherId, onBack, onDone, setNotice }: {
     onDone();
   };
 
-  const normalizedQuery = query.trim().toLocaleLowerCase('ar');
+  const q = normalizeArabic(query);
   const filtered = students
     .filter((s) => {
-      const name = s.name.toLocaleLowerCase('ar');
-      const internalId = (s.internal_id ?? '').toLocaleLowerCase('ar');
-      return !normalizedQuery || name.includes(normalizedQuery) || internalId.includes(normalizedQuery);
+      const name = normalizeArabic(s.name);
+      const internalId = normalizeArabic(s.internal_id ?? '');
+      return !q || name.includes(q) || internalId.includes(q);
     })
     .sort((a, b) => a.name.localeCompare(b.name, 'ar'));
   const totalCount = new Set([...myIds, ...picked]).size;
@@ -310,7 +320,7 @@ function CreateHalqaPanel({ session, teacherId, onBack, onDone, setNotice }: {
       <div>
         <div className="eyebrow"><span className="eyebrow-dot" /> إنشاء الحلقة · {session.name}</div>
         <h1>اختر طلابك</h1>
-        <p>كل طلاب المنصة متاحون لك — اختر طالبًا أو أكثر ثم اضغط «تم».</p>
+        <p>طلاب يوم السرد الذين أضافهم المدير — اختر طلابك من بينهم ثم اضغط «تم».</p>
       </div>
       <button className="secondary-button" onClick={onBack}><ChevronLeft size={17} /> رجوع</button>
     </section>
@@ -333,7 +343,7 @@ function CreateHalqaPanel({ session, teacherId, onBack, onDone, setNotice }: {
               </button>
             );
           })}
-          {filtered.length === 0 && <div className="empty-state">{students.length === 0 ? 'لا يوجد طلاب في المنصة بعد — يستطيع المدير إضافتهم.' : 'لا نتائج مطابقة للبحث.'}</div>}
+          {filtered.length === 0 && <div className="empty-state">{students.length === 0 ? 'لم يضف المدير طلابًا إلى يوم السرد بعد.' : 'لا نتائج مطابقة للبحث.'}</div>}
         </div>
       )}
       <div className="form-actions" style={{ marginTop: '16px' }}>
