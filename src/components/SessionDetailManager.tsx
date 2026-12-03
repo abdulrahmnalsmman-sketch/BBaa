@@ -4,6 +4,7 @@ import {
   CalendarDays, UserPlus, UserMinus, Save, BookOpen, Check, AlertCircle, Eye,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { normalizeArabic } from '@/lib/arabic';
 import type {
   YawmSession, SessionStatus, Profile, Student, AttendanceRecord,
   QuranPortion, Surah, QuranJuz, QuranSurah, RecitationEntry,
@@ -272,59 +273,124 @@ function SessionSupervisorsTab({ session, setNotice }: { session: YawmSession; s
   );
 }
 
-/* ── Students Tab (read-only roster: teachers pick their own students) ── */
-function SessionStudentsTab({ session }: { session: YawmSession; setNotice: (n: Notice) => void }) {
-  const [assignments, setAssignments] = useState<{ student: Student; teacherId: string | null }[]>([]);
-  const [teachers, setTeachers] = useState<Profile[]>([]);
+/* ── Students Tab: admin adds participants to the day (no teacher assignment) ── */
+function SessionStudentsTab({ session, setNotice }: { session: YawmSession; setNotice: (n: Notice) => void }) {
+  const [participants, setParticipants] = useState<{ student: Student; teacherId: string | null }[]>([]);
+  const [available, setAvailable] = useState<Student[]>([]);
+  const [query, setQuery] = useState('');
+  const [showAdd, setShowAdd] = useState(false);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
-    const [{ data: ssaRows }, { data: teacherRows }, { data: sessionStudentRows }] = await Promise.all([
+    const [{ data: ssaRows }, { data: sessionStudentRows }] = await Promise.all([
       supabase.from('session_student_assignments').select('student_id, teacher_id').eq('session_id', session.id),
-      supabase.from('session_teachers').select('teacher_id, profiles!inner(id, email, display_name, role, is_active, username)').eq('session_id', session.id),
       supabase.from('session_students').select('student_id').eq('session_id', session.id),
     ]);
-
-    const teacherList = (teacherRows ?? []).flatMap((r: { profiles: Profile[] }) => r.profiles ?? []).filter(Boolean) as Profile[];
-    setTeachers(teacherList);
 
     const assignmentMap = new Map<string, string>();
     (ssaRows ?? []).forEach((r: { student_id: string; teacher_id: string }) => assignmentMap.set(r.student_id, r.teacher_id));
 
     const sessionStudentIds = new Set((sessionStudentRows ?? []).map((r: { student_id: string }) => r.student_id));
+    let rosterStudents: Student[] = [];
     if (sessionStudentIds.size > 0) {
       const { data: studentData } = await supabase.from('students').select('*').in('id', Array.from(sessionStudentIds)).order('name');
-      setAssignments(((studentData ?? []) as Student[]).map((s) => ({ student: s, teacherId: assignmentMap.get(s.id) ?? null })));
-    } else {
-      setAssignments([]);
+      rosterStudents = ((studentData ?? []) as Student[]);
     }
+    setParticipants(rosterStudents.map((s) => ({ student: s, teacherId: assignmentMap.get(s.id) ?? null })));
+
+    const { data: allActive } = await supabase.from('students').select('*').eq('is_active', true).order('name');
+    setAvailable(((allActive ?? []) as Student[]).filter((s) => !sessionStudentIds.has(s.id)));
     setLoading(false);
   }, [session.id]);
 
   useEffect(() => { void load(); }, [load]);
 
+  const togglePick = (id: string) => {
+    setPicked((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const savePicked = async () => {
+    if (picked.size === 0) return;
+    setSaving(true);
+    const { error } = await supabase.rpc('admin_add_students_to_session', {
+      p_session_id: session.id,
+      p_student_ids: Array.from(picked),
+    });
+    setSaving(false);
+    if (error) { setNotice({ type: 'error', text: 'تعذر إضافة الطلاب إلى اليوم.' }); return; }
+    setNotice({ type: 'success', text: `تمت إضافة ${picked.size} طالب إلى يوم السرد.` });
+    setPicked(new Set());
+    setShowAdd(false);
+    void load();
+  };
+
+  const removeParticipant = async (studentId: string) => {
+    const { error } = await supabase.rpc('admin_unassign_student', { p_session_id: session.id, p_student_id: studentId });
+    if (error) { setNotice({ type: 'error', text: 'تعذر إزالة الطالب من اليوم.' }); return; }
+    setNotice({ type: 'success', text: 'تمت إزالة الطالب من اليوم.' });
+    void load();
+  };
+
+  const q = normalizeArabic(query);
+  const filteredAvailable = available.filter((s) => !q || normalizeArabic(s.name).includes(q) || normalizeArabic(s.internal_id ?? '').includes(q));
+
   return (
     <div className="panel-card" style={{ padding: '22px' }}>
       <div className="panel-heading">
-        <div><h2>طلاب هذا اليوم</h2><p>{assignments.length} طالب · كل معلم يختار طلابه من واجهته عبر «إنشاء الحلقة»</p></div>
-        <Users size={20} color="#6d9293" />
+        <div><h2>طلاب يوم السرد</h2><p>{participants.length} طالب مشارك · كل معلم يختار طلاب حلقته من بينهم</p></div>
+        <button className="primary-button" onClick={() => setShowAdd(!showAdd)}><Plus size={17} /> إضافة طلاب</button>
       </div>
+
+      {showAdd && (
+        <div className="add-student-form" style={{ marginBottom: '18px' }}>
+          <div className="manager-toolbar halqa-picker-toolbar" style={{ marginBottom: '10px' }}>
+            <div className="search-box manager-search halqa-search"><Search size={18} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ابحث بالاسم أو المعرف..." /></div>
+            <span>{picked.size} محدد · {filteredAvailable.length} نتيجة</span>
+          </div>
+          <div className="halqa-student-list">
+            {filteredAvailable.map((s) => {
+              const on = picked.has(s.id);
+              return (
+                <button key={s.id} type="button" className={`halqa-student-option ${on ? 'selected' : ''}`} onClick={() => togglePick(s.id)}>
+                  <span className="halqa-check" style={on ? { background: '#024f63', borderColor: '#024f63', color: '#fff' } : undefined}>
+                    {on ? <CheckCircle2 size={15} /> : undefined}
+                  </span>
+                  <span className="halqa-student-name">{s.name}</span>
+                  <small>{on ? 'محدد' : 'اختر'}</small>
+                </button>
+              );
+            })}
+            {filteredAvailable.length === 0 && <div className="empty-state">{available.length === 0 ? 'جميع الطلاب النشطين مضافون إلى هذا اليوم بالفعل.' : 'لا نتائج مطابقة للبحث.'}</div>}
+          </div>
+          <div className="form-actions" style={{ marginTop: '12px' }}>
+            <button className="secondary-button" onClick={() => setShowAdd(false)}>إلغاء</button>
+            <button className="primary-button" disabled={saving || picked.size === 0} onClick={() => void savePicked()}>
+              {saving ? 'جارٍ الحفظ...' : <><Check size={16} /> إضافة إلى اليوم</>}
+            </button>
+          </div>
+        </div>
+      )}
+
       {loading && <div className="empty-state">جارٍ التحميل...</div>}
       {!loading && (
         <div className="data-table">
-          <div className="table-head"><span>الطالب</span><span>الحلقة</span><span>المقرر</span><span>المعلم المختار</span></div>
-          {assignments.map(({ student, teacherId }) => {
-            const teacher = teachers.find((t) => t.id === teacherId);
-            return (
-              <div className="table-row" key={student.id} style={{ gridTemplateColumns: '1.2fr 1fr 1.2fr 1fr' }}>
-                <strong>{student.name}</strong>
-                <span>{student.halqa || '—'}</span>
-                <span>{student.current_portion || '—'}</span>
-                <strong>{teacher ? teacher.display_name : '— لم يُختار بعد —'}</strong>
-              </div>
-            );
-          })}
-          {assignments.length === 0 && <div className="empty-state">لم يختر أي معلم طلابه في هذا اليوم بعد.</div>}
+          <div className="table-head"><span>الطالب</span><span>الحلقة</span><span>المقرر</span><span>المعلم المختار</span><span /></div>
+          {participants.map(({ student, teacherId }) => (
+            <div className="table-row" key={student.id}>
+              <strong>{student.name}</strong>
+              <span>{student.halqa || '—'}</span>
+              <span>{student.current_portion || '—'}</span>
+              <strong>{teacherId ? 'اختره معلم' : '— لم يُختار بعد —'}</strong>
+              <button className="row-more" onClick={() => void removeParticipant(student.id)}><X size={15} /></button>
+            </div>
+          ))}
+          {participants.length === 0 && <div className="empty-state">لم تضف طلابًا إلى هذا اليوم بعد. اضغط «إضافة طلاب» لتحديد المشاركين.</div>}
         </div>
       )}
     </div>
