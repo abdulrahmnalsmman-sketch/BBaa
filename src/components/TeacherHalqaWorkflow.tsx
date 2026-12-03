@@ -23,6 +23,7 @@ export function TeacherHalqaWorkflow({
   const [stage, setStage] = useState<Stage>('attendance');
   const [fromSurah, setFromSurah] = useState('');
   const [toSurah, setToSurah] = useState('');
+  const [curriculumName, setCurriculumName] = useState('');
   const [currentIndex, setCurrentIndex] = useState(0);
   const [loading, setLoading] = useState(true);
 
@@ -97,25 +98,35 @@ export function TeacherHalqaWorkflow({
 
   useEffect(() => {
     if (!current || surahs.length === 0) return;
+    setFromSurah('');
+    setToSurah('');
+    setCurriculumName('');
     void (async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('student_curricula')
-        .select('student_curriculum_items(surah_id, sort_order, item_type)')
+        .select('id, name, created_at, student_curriculum_items(surah_id, sort_order, item_type)')
         .eq('student_id', current.id)
-        .eq('is_active', true);
-      const items = ((data ?? []) as unknown as { student_curriculum_items: { surah_id: string; sort_order: number; item_type: string }[] }[])
-        .flatMap((curriculum) => curriculum.student_curriculum_items ?? [])
+        .eq('is_active', true)
+        .order('created_at', { ascending: false })
+        .limit(1);
+      if (error) {
+        setNotice({ type: 'error', text: 'تعذر تحميل مقرر الطالب.' });
+        return;
+      }
+      const curriculum = ((data ?? [])[0] as unknown as {
+        name: string;
+        student_curriculum_items: { surah_id: string | null; sort_order: number; item_type: string }[];
+      } | undefined);
+      const items = (curriculum?.student_curriculum_items ?? [])
         .filter((item) => (item.item_type === 'surah' || item.item_type === 'ayah_range' || item.item_type === 'page_range') && item.surah_id)
         .sort((a, b) => a.sort_order - b.sort_order);
-      if (items.length > 0) {
+      setCurriculumName(curriculum?.name ?? '');
+      if (items.length > 0 && items[0].surah_id && items[items.length - 1].surah_id) {
         setFromSurah(items[0].surah_id);
         setToSurah(items[items.length - 1].surah_id);
-      } else {
-        setFromSurah(surahs[0].id);
-        setToSurah(surahs[Math.min(77, surahs.length - 1)].id);
       }
     })();
-  }, [current, surahs]);
+  }, [current, surahs, setNotice]);
 
   const fromNumber = surahs.find((s) => s.id === fromSurah)?.surah_number ?? 1;
   const toNumber = surahs.find((s) => s.id === toSurah)?.surah_number ?? 114;
@@ -182,23 +193,14 @@ export function TeacherHalqaWorkflow({
         <>
           <div className="panel-card curriculum-day-panel" style={{ marginBottom: '14px' }}>
             <div className="panel-heading">
-              <div><h2>مقرر اليوم</h2><p>حدد نطاق السور للتسميع</p></div>
+              <div><h2>المقرر المعتمد</h2><p>يحدده مدير النظام ولا يمكن تغييره من واجهة المعلم</p></div>
             </div>
             <div className="curriculum-day-list">
               <div className="curriculum-day-row">
-                <label>من سورة
-                  <select value={fromSurah} onChange={(e) => setFromSurah(e.target.value)}>
-                    <option value="">اختر</option>
-                    {surahs.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                  </select>
-                </label>
-                <label>إلى سورة
-                  <select value={toSurah} onChange={(e) => setToSurah(e.target.value)}>
-                    <option value="">اختر</option>
-                    {surahs.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                  </select>
-                </label>
+                <div className="curriculum-readonly-field"><span>من سورة</span><strong>{surahs.find((s) => s.id === fromSurah)?.name || 'غير محدد'}</strong></div>
+                <div className="curriculum-readonly-field"><span>إلى سورة</span><strong>{surahs.find((s) => s.id === toSurah)?.name || 'غير محدد'}</strong></div>
               </div>
+              <p className="curriculum-readonly-note">{curriculumName || (fromSurah ? 'المقرر الأصلي للطالب' : 'لم يحدد المدير مقررًا لهذا الطالب بعد.')}</p>
             </div>
           </div>
 
@@ -276,7 +278,7 @@ export function TeacherHalqaWorkflow({
               </>
             )}
             {current && !rangeValid && (
-              <div className="empty-state">حدد نطاق السور في المقرر أعلاه قبل بدء التسميع.</div>
+              <div className="empty-state">لا يمكن بدء التسميع قبل أن يحدد مدير النظام مقرر هذا الطالب.</div>
             )}
           </div>
         </>

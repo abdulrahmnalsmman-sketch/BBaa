@@ -295,7 +295,14 @@ function CreateHalqaPanel({ session, teacherId, onBack, onDone, setNotice }: {
     onDone();
   };
 
-  const filtered = students.filter((s) => s.name.includes(query.trim()) || (s.internal_id ?? '').includes(query.trim()));
+  const normalizedQuery = query.trim().toLocaleLowerCase('ar');
+  const filtered = students
+    .filter((s) => {
+      const name = s.name.toLocaleLowerCase('ar');
+      const internalId = (s.internal_id ?? '').toLocaleLowerCase('ar');
+      return !normalizedQuery || name.includes(normalizedQuery) || internalId.includes(normalizedQuery);
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, 'ar'));
   const totalCount = new Set([...myIds, ...picked]).size;
 
   return <>
