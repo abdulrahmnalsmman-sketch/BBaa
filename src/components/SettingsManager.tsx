@@ -379,7 +379,7 @@ function RecitationSettingsSection({ setNotice }: { setNotice: (n: Notice) => vo
 /* ── Roles Settings Section ── */
 function RolesSettingsSection({ setNotice: _setNotice }: { setNotice: (n: Notice) => void }) {
   const roles: { name: string; desc: string; perms: string[] }[] = [
-    { name: 'مدير النظام', desc: 'صلاحيات كاملة على جميع أجزاء النظام', perms: ['إنشاء وتعديل الحسابات', 'إدارة الطلاب والحلقات', 'إنشاء وإدارة أيام السرد', 'توزيع الطلاب على المعلمين', 'عرض جميع التقارير والسجل', 'تعديل إعدادات النظام'] },
+    { name: 'مدير النظام', desc: 'صلاحيات كاملة على جميع أجزاء النظام', perms: ['إنشاء وتعديل الحسابات', 'إدارة الطلاب وتحديد المقررات', 'إنشاء وإدارة أيام السرد', 'عرض جميع التقارير والسجل', 'تعديل إعدادات النظام'] },
     { name: 'معلم', desc: 'صلاحيات محدودة على الجلسات المسندة إليه', perms: ['عرض الجلسات المسندة إليه', 'تسجيل الحضور والغياب', 'تسجيل التسميع والأخطاء', 'عرض ملفات الطلاب المسندين', 'لا يمكنه تعديل بيانات اليوم'] },
     { name: 'مشرف', desc: 'صلاحيات متابعة وإشراف قابلة للتخصيص', perms: ['متابعة الإحصائيات', 'متابعة الطلاب والمعلمين', 'عرض التقارير', 'صلاحيات قابلة للتخصيص من المدير'] },
   ];
@@ -435,7 +435,7 @@ function AuditSection({ setNotice: _setNotice }: { setNotice: (n: Notice) => voi
   const actionLabels: Record<string, string> = {
     create: 'إضافة', update: 'تعديل', status_change: 'تغيير حالة', role_change: 'تغيير دور',
     update_profile: 'تعديل حساب', assign_teacher: 'إسناد معلم', unassign_teacher: 'إلغاء إسناد معلم',
-    assign_student: 'توزيع طالب', unassign_student: 'إزالة طالب', update_setting: 'تعديل إعداد',
+    assign_student: 'توزيع طالب (آلية قديمة)', unassign_student: 'إزالة طالب (آلية قديمة)', update_setting: 'تعديل إعداد',
   };
   const entityLabels: Record<string, string> = {
     student: 'طالب', user: 'مستخدم', session: 'يوم سرد', halqa: 'حلقة', setting: 'إعداد',
