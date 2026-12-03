@@ -316,9 +316,9 @@ function CreateHalqaPanel({ session, teacherId, onBack, onDone, setNotice }: {
     </section>
 
     <div className="panel-card" style={{ padding: '22px' }}>
-      <div className="manager-toolbar" style={{ marginBottom: '14px' }}>
-        <div className="search-box manager-search"><Search size={17} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ابحث بالاسم أو المعرف..." /></div>
-        <span>{totalCount} طالب محدد</span>
+      <div className="manager-toolbar halqa-picker-toolbar" style={{ marginBottom: '14px' }}>
+        <div className="search-box manager-search halqa-search"><Search size={19} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="اكتب اسم الطالب أو المعرف للوصول إليه..." autoFocus /></div>
+        <span>{totalCount} طالب محدد · {filtered.length} نتيجة</span>
       </div>
       {loading && <div className="empty-state">جارٍ تحميل الطلاب...</div>}
       {!loading && (
@@ -326,10 +326,10 @@ function CreateHalqaPanel({ session, teacherId, onBack, onDone, setNotice }: {
           {filtered.map((s) => {
             const on = picked.has(s.id) || myIds.has(s.id);
             return (
-              <button key={s.id} type="button" className={`halqa-student-option ${on ? 'selected' : ''}`} disabled={myIds.has(s.id)} onClick={() => toggle(s.id)}>
-                <span className="halqa-check">{on && <CheckCircle2 size={13} />}</span>
-                <span>{s.name}</span>
-                {myIds.has(s.id) && <small style={{ color: '#6d9293' }}>في حلقتك</small>}
+              <button key={s.id} type="button" className={`halqa-student-option ${on ? 'selected' : ''}`} disabled={myIds.has(s.id)} onClick={() => toggle(s.id)} aria-pressed={on}>
+                <span className="halqa-check">{on ? <CheckCircle2 size={15} /> : <span />}</span>
+                <span className="halqa-student-name">{s.name}</span>
+                <small>{myIds.has(s.id) ? 'في حلقتك' : on ? 'محدد' : 'اختر'}</small>
               </button>
             );
           })}

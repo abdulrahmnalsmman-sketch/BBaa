@@ -625,7 +625,26 @@ function StudentForm({ student, onCancel, onSave, setNotice }: { student: Studen
   const [portion, setPortion] = useState(student?.current_portion ?? '');
   const [notes, setNotes] = useState(student?.notes ?? '');
   const [isActive, setIsActive] = useState(student?.is_active ?? true);
+  const [curriculumMode, setCurriculumMode] = useState<'surah' | 'juz'>('surah');
+  const [surahs, setSurahs] = useState<{ id: string; surah_number: number; name: string }[]>([]);
+  const [fromSurah, setFromSurah] = useState('');
+  const [toSurah, setToSurah] = useState('');
+  const [selectedJuzs, setSelectedJuzs] = useState<number[]>([]);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (student) return;
+    void supabase.from('quran_surahs').select('id, surah_number, name').order('surah_number')
+      .then(({ data }) => setSurahs((data ?? []) as { id: string; surah_number: number; name: string }[]));
+  }, [student]);
+
+  const curriculumLabel = curriculumMode === 'surah'
+    ? (fromSurah && toSurah ? `من سورة ${surahs.find((s) => s.id === fromSurah)?.name ?? ''} إلى ${surahs.find((s) => s.id === toSurah)?.name ?? ''}` : '')
+    : (selectedJuzs.length > 0 ? `الأجزاء: ${selectedJuzs.sort((a, b) => a - b).join('، ')}` : '');
+
+  const toggleJuz = (juz: number) => {
+    setSelectedJuzs((current) => current.includes(juz) ? current.filter((value) => value !== juz) : [...current, juz]);
+  };
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -636,18 +655,55 @@ function StudentForm({ student, onCancel, onSave, setNotice }: { student: Studen
         p_internal_id: internalId || null, p_halqa: halqa || null,
         p_current_portion: portion || null, p_notes: notes || null,
       });
+      setLoading(false);
       if (error) setNotice({ type: 'error', text: 'تعذر تعديل الطالب.' });
       else { setNotice({ type: 'success', text: 'تم تعديل بيانات الطالب.' }); onSave(); }
-    } else {
-      const { error } = await supabase.rpc('admin_create_student', {
-        p_name: name, p_basic_info: notes, p_enrollment_date: new Date().toISOString().slice(0, 10),
-        p_internal_id: internalId || null, p_halqa: halqa || null,
-        p_current_portion: portion || null, p_notes: notes || null,
-      });
-      if (error) setNotice({ type: 'error', text: 'تعذر إضافة الطالب.' });
-      else { setNotice({ type: 'success', text: 'تمت إضافة الطالب بنجاح.' }); onSave(); }
+      return;
     }
+
+    const selectedPortion = curriculumLabel || portion || null;
+    const { data, error } = await supabase.rpc('admin_create_student', {
+      p_name: name, p_basic_info: notes, p_enrollment_date: new Date().toISOString().slice(0, 10),
+      p_internal_id: internalId || null, p_halqa: halqa || null,
+      p_current_portion: selectedPortion, p_notes: notes || null,
+    });
+    if (error || !data) {
+      setLoading(false);
+      setNotice({ type: 'error', text: 'تعذر إضافة الطالب.' });
+      return;
+    }
+
+    if (curriculumLabel) {
+      const createdStudent = data as Student;
+      const { data: curriculum, error: curriculumError } = await supabase.rpc('admin_create_curriculum', {
+        p_student_id: createdStudent.id,
+        p_name: curriculumLabel,
+      });
+      if (curriculumError || !curriculum) {
+        setLoading(false);
+        setNotice({ type: 'error', text: 'تمت إضافة الطالب، لكن تعذر حفظ المقرر.' });
+        return;
+      }
+      const { error: itemsError } = curriculumMode === 'surah'
+        ? await supabase.rpc('admin_add_curriculum_by_surah_range', {
+          p_curriculum_id: (curriculum as { id: string }).id,
+          p_from_surah: surahs.find((s) => s.id === fromSurah)?.surah_number,
+          p_to_surah: surahs.find((s) => s.id === toSurah)?.surah_number,
+        })
+        : await supabase.rpc('admin_add_curriculum_by_juz_list', {
+          p_curriculum_id: (curriculum as { id: string }).id,
+          p_juz_numbers: selectedJuzs,
+        });
+      if (itemsError) {
+        setLoading(false);
+        setNotice({ type: 'error', text: 'تمت إضافة الطالب، لكن تعذر حفظ تفاصيل المقرر.' });
+        return;
+      }
+    }
+
     setLoading(false);
+    setNotice({ type: 'success', text: 'تمت إضافة الطالب ومقرره بنجاح.' });
+    onSave();
   };
 
   return <InlineForm title={student ? 'تعديل بيانات طالب' : 'إضافة طالب جديد'} onSubmit={submit} onCancel={onCancel}>
@@ -655,10 +711,28 @@ function StudentForm({ student, onCancel, onSave, setNotice }: { student: Studen
     <div className="form-grid">
       <label>المعرف الداخلي (اختياري)<input value={internalId} onChange={(e) => setInternalId(e.target.value)} placeholder="مثال: 1024" /></label>
       <label>الحلقة (اختياري)<input value={halqa} onChange={(e) => setHalqa(e.target.value)} placeholder="مثال: حلقة الفجر" /></label>
-      <label>المقرر الحالي (اختياري)<input value={portion} onChange={(e) => setPortion(e.target.value)} placeholder="مثال: الجزء الثلاثون" /></label>
+      {student && <label>المقرر الحالي<input value={portion} onChange={(e) => setPortion(e.target.value)} placeholder="يظهر للمعلم للقراءة فقط" /></label>}
     </div>
+    {!student && <div className="student-curriculum-picker">
+      <div className="form-heading"><div><h2>المقرر الأصلي للطالب</h2><p>يحدده مدير النظام ويظهر للمعلم دون إمكانية التعديل.</p></div></div>
+      <div className="curriculum-mode-switch">
+        <button type="button" className={curriculumMode === 'surah' ? 'active' : ''} onClick={() => setCurriculumMode('surah')}>عن طريق السور</button>
+        <button type="button" className={curriculumMode === 'juz' ? 'active' : ''} onClick={() => setCurriculumMode('juz')}>عن طريق الأجزاء</button>
+      </div>
+      {curriculumMode === 'surah' ? <div className="form-grid">
+        <label>المقرر من سورة<select value={fromSurah} onChange={(e) => setFromSurah(e.target.value)} required>
+          <option value="">اختر سورة البداية</option>{surahs.map((s) => <option key={s.id} value={s.id}>{s.surah_number}. {s.name}</option>)}
+        </select></label>
+        <label>إلى سورة<select value={toSurah} onChange={(e) => setToSurah(e.target.value)} required>
+          <option value="">اختر سورة النهاية</option>{surahs.map((s) => <option key={s.id} value={s.id}>{s.surah_number}. {s.name}</option>)}
+        </select></label>
+      </div> : <div className="juz-picker-grid">
+        {Array.from({ length: 30 }, (_, index) => index + 1).map((juz) => <button type="button" key={juz} className={selectedJuzs.includes(juz) ? 'selected' : ''} onClick={() => toggleJuz(juz)}>{juz}</button>)}
+      </div>}
+    </div>}
     <label>ملاحظات<textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="ملاحظات إضافية" className="form-textarea" /></label>
     {student && <label className="check-field"><input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} /> الطالب نشط</label>}
+    {loading && <span className="form-loading-note">جارٍ حفظ بيانات الطالب والمقرر...</span>}
   </InlineForm>;
 }
 

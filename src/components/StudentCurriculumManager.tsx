@@ -203,29 +203,29 @@ function JuzRangeItemForm({
   onCancel: () => void;
   setNotice: (n: Notice) => void;
 }) {
-  const [fromJuz, setFromJuz] = useState('1');
-  const [toJuz, setToJuz] = useState('30');
+  const [selectedJuzs, setSelectedJuzs] = useState<number[]>([]);
   const [saving, setSaving] = useState(false);
 
+  const toggleJuz = (juz: number) => {
+    setSelectedJuzs((current) => current.includes(juz) ? current.filter((value) => value !== juz) : [...current, juz]);
+  };
+
   const save = async () => {
-    const fromNum = parseInt(fromJuz);
-    const toNum = parseInt(toJuz);
-    if (!fromNum || !toNum || fromNum < 1 || toNum > 30 || fromNum > toNum) {
-      setNotice({ type: 'error', text: 'نطاق الأجزاء غير صحيح (1-30).' });
+    if (selectedJuzs.length === 0) {
+      setNotice({ type: 'error', text: 'اختر جزءًا واحدًا على الأقل.' });
       return;
     }
     setSaving(true);
-    const { data, error } = await supabase.rpc('admin_add_curriculum_by_juz_range', {
+    const { data, error } = await supabase.rpc('admin_add_curriculum_by_juz_list', {
       p_curriculum_id: curriculumId,
-      p_from_juz: fromNum,
-      p_to_juz: toNum,
+      p_juz_numbers: selectedJuzs,
     });
     setSaving(false);
     if (error) {
-      setNotice({ type: 'error', text: error.message });
+      setNotice({ type: 'error', text: 'تعذر حفظ الأجزاء المختارة.' });
       return;
     }
-    setNotice({ type: 'success', text: `تم تحديد المقرر: ${data as number} عنصر من الجزء ${fromNum} إلى الجزء ${toNum}.` });
+    setNotice({ type: 'success', text: `تم تحديد المقرر: ${data as number} عنصر من ${selectedJuzs.length} جزء.` });
     onSave();
   };
 
@@ -234,20 +234,11 @@ function JuzRangeItemForm({
       <div style={{ fontSize: '12px', fontWeight: 700, color: '#354b4f', marginBottom: '12px' }}>
         تحديد المقرر بالأجزاء
       </div>
-      <div className="form-grid">
-        <label>من الجزء
-          <select value={fromJuz} onChange={(e) => setFromJuz(e.target.value)}>
-            {juzList.map((j) => <option key={j.id} value={j.juz_number}>الجزء {j.juz_number}</option>)}
-          </select>
-        </label>
-        <label>إلى الجزء
-          <select value={toJuz} onChange={(e) => setToJuz(e.target.value)}>
-            {juzList.map((j) => <option key={j.id} value={j.juz_number}>الجزء {j.juz_number}</option>)}
-          </select>
-        </label>
+      <div className="juz-picker-grid">
+        {juzList.map((juz) => <button type="button" key={juz.id} className={selectedJuzs.includes(juz.juz_number) ? 'selected' : ''} onClick={() => toggleJuz(juz.juz_number)}>{juz.juz_number}</button>)}
       </div>
       <p style={{ fontSize: '11px', color: '#889698', marginTop: '10px' }}>
-        سيقوم النظام باستخراج السور الواقعة ضمن نطاق الأجزاء المختارة تلقائيًا، مع مراعاة حدود الأجزاء بدقة. إذا امتدت سورة بين جزأين ستظهر تحت كل جزء بحسب موضعها فيه.
+        اختر جزءًا أو عدة أجزاء. سيحفظ النظام السور الواقعة داخل الأجزاء المختارة تلقائيًا.
       </p>
       <div className="form-actions" style={{ marginTop: '12px' }}>
         <button type="button" className="secondary-button" onClick={onCancel}>إلغاء</button>

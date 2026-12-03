@@ -205,7 +205,7 @@ export function TeacherHalqaWorkflow({
           </div>
 
           <div className="recitation-footer" style={{ marginTop: 0, marginBottom: '14px' }}>
-            <span>حدد نطاق السور وابدأ تسميع الطالب الحالي</span>
+            <span>المقرر المعتمد جاهز لبدء تسميع الطالب الحالي</span>
           </div>
 
           {presentStudents.length > 0 && (
